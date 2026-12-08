@@ -10,6 +10,7 @@ import {
   MediaKind,
   RecordAspectRatio,
   RecordQualityPreset,
+  StageMediaItem,
   VisualDNA,
 } from '../types/audio';
 import { createOrbFxState } from '../utils/orbEffectsRenderer';
@@ -42,6 +43,7 @@ interface VisualizerCanvasProps {
   videoElement?: HTMLVideoElement | null;
   videoElementRef?: RefObject<HTMLVideoElement | null>;
   customStageMedia?: CustomStageMedia | null;
+  stageMediaQueue?: StageMediaItem[];
   cameraOverlayActive?: boolean;
   customBgVideoElement?: HTMLVideoElement | null;
   customBgVideoElementRef?: RefObject<HTMLVideoElement | null>;
@@ -76,6 +78,7 @@ export function VisualizerCanvas({
   videoElement = null,
   videoElementRef,
   customStageMedia = null,
+  stageMediaQueue = [],
   cameraOverlayActive = false,
   customBgVideoElement = null,
   customBgVideoElementRef,
@@ -149,6 +152,7 @@ export function VisualizerCanvas({
     videoElement,
     videoElementRef,
     customStageMedia,
+    stageMediaQueue,
     cameraOverlayActive,
     customBgVideoElement,
     customBgVideoElementRef,
@@ -182,6 +186,7 @@ export function VisualizerCanvas({
     videoElement,
     videoElementRef,
     customStageMedia,
+    stageMediaQueue,
     cameraOverlayActive,
     customBgVideoElement,
     customBgVideoElementRef,
@@ -293,6 +298,34 @@ export function VisualizerCanvas({
     let animationId = 0;
     let width = window.innerWidth;
     let height = window.innerHeight;
+    let lastCustomSnapCanvas: HTMLCanvasElement | null = null;
+    let lastCustomSnapW = 0;
+    let lastCustomSnapH = 0;
+
+    const saveCustomSnap = (src: CanvasImageSource, sw: number, sh: number) => {
+      if (sw <= 0 || sh <= 0) return;
+      const maxSide = 960;
+      const scale = Math.min(1, maxSide / Math.max(sw, sh));
+      const tw = Math.max(2, Math.round(sw * scale));
+      const th = Math.max(2, Math.round(sh * scale));
+      if (!lastCustomSnapCanvas) {
+        lastCustomSnapCanvas = document.createElement('canvas');
+      }
+      if (lastCustomSnapCanvas.width !== tw || lastCustomSnapCanvas.height !== th) {
+        lastCustomSnapCanvas.width = tw;
+        lastCustomSnapCanvas.height = th;
+      }
+      const sctx = lastCustomSnapCanvas.getContext('2d');
+      if (!sctx) return;
+      try {
+        sctx.clearRect(0, 0, tw, th);
+        sctx.drawImage(src, 0, 0, tw, th);
+        lastCustomSnapW = tw;
+        lastCustomSnapH = th;
+      } catch {
+        // ignore cross-origin or unready snapshot errors
+      }
+    };
 
     const sim = createVisualizerSimState(width, height);
 
@@ -386,6 +419,7 @@ export function VisualizerCanvas({
         videoElement: vidElProp,
         videoElementRef: vidElRef,
         customStageMedia: customMediaNow,
+        stageMediaQueue: customQueueNow,
         cameraOverlayActive: camPipNow,
         customBgVideoElement: customVidElProp,
         customBgVideoElementRef: customVidElRef,
@@ -408,6 +442,14 @@ export function VisualizerCanvas({
       const vidEl = vidElRef?.current ?? vidElProp;
       const customVidEl = customVidElRef?.current ?? customVidElProp;
       const camVidEl = camVidElRef?.current ?? camVidElProp;
+
+      if (customQueueNow && customQueueNow.length > 1) {
+        for (const item of customQueueNow) {
+          if (item.kind === 'image' && item.src && !coverCacheRef.current.has(item.src)) {
+            getCorsSafeImage(item.src);
+          }
+        }
+      }
 
       if (armedNow) {
         const expectedDims = getRecordingDimensions(aspectNow, qualityNow);
@@ -496,6 +538,11 @@ export function VisualizerCanvas({
       }
 
       const customApplies = Boolean(customMediaNow) || camPipNow;
+      const hasMultiQueue = (customQueueNow?.length ?? 0) > 1;
+      if (!customApplies || !customMediaNow || customMediaNow.kind === 'camera') {
+        lastCustomSnapW = 0;
+        lastCustomSnapH = 0;
+      }
 
       if (isMainMediaTrackNow) {
         if (customApplies) {
@@ -525,6 +572,21 @@ export function VisualizerCanvas({
             }
           }
 
+          if (
+            !camPipNow &&
+            customMediaNow &&
+            customMediaNow.kind !== 'camera' &&
+            hasMultiQueue
+          ) {
+            if (overlaySrc && overlayW > 0 && overlayH > 0) {
+              saveCustomSnap(overlaySrc, overlayW, overlayH);
+            } else if (lastCustomSnapCanvas && lastCustomSnapW > 0 && lastCustomSnapH > 0) {
+              overlaySrc = lastCustomSnapCanvas;
+              overlayW = lastCustomSnapW;
+              overlayH = lastCustomSnapH;
+            }
+          }
+
           mediaSource = overlaySrc;
           mediaWidth = overlayW;
           mediaHeight = overlayH;
@@ -548,6 +610,16 @@ export function VisualizerCanvas({
             customSrc = customImgResolved.img;
             customW = customImgResolved.img.naturalWidth;
             customH = customImgResolved.img.naturalHeight;
+          }
+        }
+
+        if (customMediaNow.kind !== 'camera' && hasMultiQueue) {
+          if (customSrc && customW > 0 && customH > 0) {
+            saveCustomSnap(customSrc, customW, customH);
+          } else if (lastCustomSnapCanvas && lastCustomSnapW > 0 && lastCustomSnapH > 0) {
+            customSrc = lastCustomSnapCanvas;
+            customW = lastCustomSnapW;
+            customH = lastCustomSnapH;
           }
         }
 

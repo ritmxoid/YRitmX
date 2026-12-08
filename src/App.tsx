@@ -4073,7 +4073,17 @@ export default function App() {
     if (activeEl && !activeEl.paused) {
       activeEl.pause();
     }
+    if (customBgVideoRef.current && !customBgVideoRef.current.paused) {
+      customBgVideoRef.current.pause();
+    }
+    if (stageBgAudioRef.current && !stageBgAudioRef.current.paused) {
+      stageBgAudioRef.current.pause();
+    }
     setIsPlaying(false);
+
+    const stageMediaQueueSnapshot =
+      stageMediaQueueRef.current.length > 0 ? [...stageMediaQueueRef.current] : [];
+    const stageMediaIndexSnapshot = stageMediaIndexRef.current;
 
     const controller = new AbortController();
     offlineAbortRef.current = controller;
@@ -4127,6 +4137,8 @@ export default function App() {
         isMuted,
         studioFrameSnapshot: studioFrameStateRef.current,
         customStageMedia,
+        stageMediaQueue: stageMediaQueueSnapshot,
+        stageMediaIndex: stageMediaIndexSnapshot,
         stageAudio: isMainFullscreenMedia ? stageAudio : null,
         coverFrameMotion,
         coverRotationTarget,
@@ -5252,6 +5264,7 @@ export default function App() {
     if (upcoming?.kind === 'image') {
       const preloadImg = new Image();
       preloadImg.src = upcoming.src;
+      void preloadImg.decode?.().catch(() => {});
     }
 
     setCustomStageMedia((prev) =>
@@ -5266,16 +5279,25 @@ export default function App() {
     );
   }, []);
 
-  // Auto-advance multi-photo background slideshow every 5 seconds while playing or recording
+  // Auto-advance multi-photo background slideshow every 5 seconds while playing or recording live
   useEffect(() => {
     if (customStageMedia?.kind !== 'image' || stageMediaQueue.length <= 1) return;
     if (!isPlaying && !isRecording) return;
+    if (offlineExportState) return;
 
     const timerId = window.setTimeout(() => {
       advanceStageMedia(1);
     }, 5000);
     return () => window.clearTimeout(timerId);
-  }, [advanceStageMedia, customStageMedia?.kind, customStageMedia?.src, isPlaying, isRecording, stageMediaQueue.length]);
+  }, [
+    advanceStageMedia,
+    customStageMedia?.kind,
+    customStageMedia?.src,
+    isPlaying,
+    isRecording,
+    offlineExportState,
+    stageMediaQueue.length,
+  ]);
 
   // Live recording watchdog: keeps elapsed timer accurate, prevents Android AudioContext/AudioFocus pauses, and recovers stalled remote streams
   useEffect(() => {
@@ -5294,13 +5316,12 @@ export default function App() {
         void audioCtxRef.current.resume().catch(() => {});
       }
 
-      if (
-        customStageMediaRef.current?.kind === 'video' &&
-        customBgVideoRef.current &&
-        !customBgVideoRef.current.ended &&
-        customBgVideoRef.current.paused
-      ) {
-        void customBgVideoRef.current.play().catch(() => {});
+      if (customStageMediaRef.current?.kind === 'video' && customBgVideoRef.current) {
+        if (customBgVideoRef.current.ended && stageMediaQueueRef.current.length > 1) {
+          advanceStageMedia(1);
+        } else if (!customBgVideoRef.current.ended && customBgVideoRef.current.paused) {
+          void customBgVideoRef.current.play().catch(() => {});
+        }
       }
 
       const activeTrackNow = playlistRef.current[currentIndexRef.current];
@@ -5526,6 +5547,7 @@ export default function App() {
       if (nextItems[1]?.kind === 'image') {
         const preloadImg = new Image();
         preloadImg.src = nextItems[1].src;
+        void preloadImg.decode?.().catch(() => {});
       }
 
       setCustomStageMedia(nextMedia);
@@ -6614,6 +6636,7 @@ export default function App() {
         videoElement={videoRef.current}
         videoElementRef={videoRef}
         customStageMedia={customStageMedia}
+        stageMediaQueue={stageMediaQueue}
         cameraOverlayActive={cameraOverlayActive}
         customBgVideoElement={customBgVideoRef.current}
         customBgVideoElementRef={customBgVideoRef}

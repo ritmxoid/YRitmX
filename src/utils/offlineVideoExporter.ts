@@ -28,6 +28,7 @@ import {
   RecordAspectRatio,
   RecordQualityPreset,
   StageBgAudio,
+  StageMediaItem,
   Track,
   VisualDNA,
 } from '../types/audio';
@@ -77,6 +78,8 @@ export interface OfflineExportOptions {
   isMuted: boolean;
   studioFrameSnapshot: StudioFrameState | null;
   customStageMedia?: CustomStageMedia | null;
+  stageMediaQueue?: StageMediaItem[];
+  stageMediaIndex?: number;
   stageAudio?: StageBgAudio | null;
   coverFrameMotion?: FrameMotionMode;
   coverRotationTarget?: FrameRotationTarget;
@@ -310,7 +313,10 @@ async function openDecodedFrameSource(
 
     const scale = Math.min(
       1,
-      Math.max(coverWidth / track.displayWidth, coverHeight / track.displayHeight)
+      Math.max(
+        coverWidth / Math.max(1, track.displayWidth),
+        coverHeight / Math.max(1, track.displayHeight)
+      )
     );
     const sink = new CanvasSink(track, {
       width: Math.max(2, Math.round(track.displayWidth * scale)),
@@ -344,7 +350,7 @@ async function openDecodedFrameSource(
           current = upcoming;
           upcoming = null;
         }
-        return current ? current.canvas : null;
+        return current ? current.canvas : upcoming ? upcoming.canvas : null;
       },
       dispose() {
         void frames?.return();
@@ -492,7 +498,13 @@ async function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
       if (!url.startsWith('blob:') && !url.startsWith('data:')) {
         img.crossOrigin = 'anonymous';
       }
-      img.onload = () => resolve(img);
+      img.onload = () => {
+        if (typeof img.decode === 'function') {
+          void img.decode().then(() => resolve(img)).catch(() => resolve(img));
+        } else {
+          resolve(img);
+        }
+      };
       img.onerror = () => resolve(null);
       img.src = url;
     });
@@ -569,6 +581,8 @@ export async function exportStudioVideoOffline(
     isMuted,
     studioFrameSnapshot,
     customStageMedia = null,
+    stageMediaQueue = [],
+    stageMediaIndex = 0,
     stageAudio = null,
     coverFrameMotion = 'static',
     coverRotationTarget = 'none',
@@ -620,11 +634,21 @@ export async function exportStudioVideoOffline(
     }
   }
 
+  interface CustomQueueRenderItem {
+    kind: 'image' | 'video';
+    startSec: number;
+    endSec: number;
+    durationSec: number;
+    videoSource: VideoFrameSource | null;
+    imageEl: HTMLImageElement | null;
+  }
+
   const clips: ExportClipItem[] = [];
   const audioSegments: Array<{ buffer: AudioBuffer | null; durationSec: number }> = [];
   const orbImageMap = new Map<string, { img: HTMLImageElement; ok: boolean }>();
-  let customVideoSource: VideoFrameSource | null = null;
-  let customImageEl: HTMLImageElement | null = null;
+  const customQueueItems: CustomQueueRenderItem[] = [];
+  const customAudioSegments: Array<{ buffer: AudioBuffer | null; durationSec: number }> = [];
+  let customQueueCycleDurationSec = 0;
   let customOverlayAudio: AudioBuffer | null = null;
   let stageBgAudioBuf: AudioBuffer | null = null;
   let output: Output<Mp4OutputFormat, BufferTarget> | null = null;
@@ -717,24 +741,85 @@ export async function exportStudioVideoOffline(
 
     if (useCustomStageMedia && customStageMedia) {
       throwIfAborted(signal);
-      if (customStageMedia.kind === 'video') {
-        customVideoSource = await openVideoFrameSource(
-          customStageMedia.src,
-          dims.exportWidth,
-          dims.exportHeight
-        );
-        if (customStageMedia.soundEnabled && customStageMedia.soundVolume > 0) {
-          const overlayRes = await decodeAndApplyEqAudio(
-            customStageMedia.src,
-            [0, 0, 0, 0, 0],
-            customStageMedia.soundVolume,
-            isMuted,
-            true
+      const baseQueue: StageMediaItem[] =
+        stageMediaQueue.length > 0
+          ? stageMediaQueue
+          : [
+              {
+                kind: customStageMedia.kind === 'video' ? 'video' : 'image',
+                src: customStageMedia.src,
+                name: customStageMedia.name,
+              },
+            ];
+      const safeStartIdx =
+        baseQueue.length > 0
+          ? ((Math.trunc(stageMediaIndex) % baseQueue.length) + baseQueue.length) % baseQueue.length
+          : 0;
+      const orderedQueue =
+        safeStartIdx > 0
+          ? [...baseQueue.slice(safeStartIdx), ...baseQueue.slice(0, safeStartIdx)]
+          : baseQueue;
+
+      let customCursor = 0;
+      const customSoundActive =
+        customStageMedia.soundEnabled && customStageMedia.soundVolume > 0;
+
+      for (const item of orderedQueue) {
+        throwIfAborted(signal);
+        if (item.kind === 'video') {
+          const itemVideoSource = await openVideoFrameSource(
+            item.src,
+            dims.exportWidth,
+            dims.exportHeight
           );
-          customOverlayAudio = overlayRes.buffer;
+          let itemAudioBuf: AudioBuffer | null = null;
+          let itemAudioDur = 0;
+          if (customSoundActive) {
+            const overlayRes = await decodeAndApplyEqAudio(
+              item.src,
+              [0, 0, 0, 0, 0],
+              customStageMedia.soundVolume,
+              isMuted,
+              true
+            );
+            itemAudioBuf = overlayRes.buffer;
+            itemAudioDur = overlayRes.durationSec;
+          }
+          const dur =
+            itemVideoSource && itemVideoSource.duration > 0
+              ? itemVideoSource.duration
+              : itemAudioDur > 0
+              ? itemAudioDur
+              : imageSlideDurationSec;
+          customQueueItems.push({
+            kind: 'video',
+            startSec: customCursor,
+            endSec: customCursor + dur,
+            durationSec: dur,
+            videoSource: itemVideoSource,
+            imageEl: null,
+          });
+          customAudioSegments.push({ buffer: itemAudioBuf, durationSec: dur });
+          customCursor += dur;
+        } else {
+          const itemImageEl = await loadImageSafe(item.src);
+          const dur = imageSlideDurationSec;
+          customQueueItems.push({
+            kind: 'image',
+            startSec: customCursor,
+            endSec: customCursor + dur,
+            durationSec: dur,
+            videoSource: null,
+            imageEl: itemImageEl,
+          });
+          customAudioSegments.push({ buffer: null, durationSec: dur });
+          customCursor += dur;
         }
-      } else {
-        customImageEl = await loadImageSafe(customStageMedia.src);
+      }
+
+      customQueueCycleDurationSec = customCursor;
+      if (customAudioSegments.some((seg) => seg.buffer !== null)) {
+        customOverlayAudio = concatenateAudioSegments(customAudioSegments);
       }
     }
 
@@ -922,13 +1007,35 @@ export async function exportStudioVideoOffline(
         }
       }
 
-      if (useCustomStageMedia && customStageMedia) {
-        let customSrc: CanvasImageSource | null = customImageEl;
-        let customW = customImageEl?.naturalWidth ?? 0;
-        let customH = customImageEl?.naturalHeight ?? 0;
+      if (useCustomStageMedia && customStageMedia && customQueueItems.length > 0) {
+        const queueLen = customQueueItems.length;
+        const cycleTime =
+          queueLen > 1 && customQueueCycleDurationSec > 0
+            ? time % customQueueCycleDurationSec
+            : time;
+        const activeCustom =
+          queueLen === 1
+            ? customQueueItems[0]
+            : customQueueItems.find(
+                (item) => cycleTime >= item.startSec && cycleTime < item.endSec
+              ) ?? customQueueItems[queueLen - 1];
 
-        if (customVideoSource) {
-          const cFrame = await customVideoSource.frameAt(time);
+        let customSrc: CanvasImageSource | null = activeCustom.imageEl;
+        let customW = activeCustom.imageEl?.naturalWidth ?? 0;
+        let customH = activeCustom.imageEl?.naturalHeight ?? 0;
+
+        if (activeCustom.videoSource) {
+          const itemTime =
+            queueLen === 1
+              ? time
+              : Math.max(
+                  0,
+                  Math.min(
+                    Math.max(0, activeCustom.videoSource.duration - 1e-4),
+                    cycleTime - activeCustom.startSec
+                  )
+                );
+          const cFrame = await activeCustom.videoSource.frameAt(itemTime);
           if (cFrame) {
             customSrc = cFrame;
             if (cFrame instanceof HTMLVideoElement) {
@@ -1082,10 +1189,12 @@ export async function exportStudioVideoOffline(
     }
     throw err;
   } finally {
-    try {
-      customVideoSource?.dispose();
-    } catch {
-      // ignore cleanup error
+    for (const item of customQueueItems) {
+      try {
+        item.videoSource?.dispose();
+      } catch {
+        // ignore cleanup error
+      }
     }
     for (const clip of clips) {
       try {

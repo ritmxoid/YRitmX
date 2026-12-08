@@ -20,6 +20,7 @@ import {
   Type,
   X,
 } from 'lucide-react';
+import { APP_VERSION } from '../constants/version';
 import {
   CAROUSEL_INTERVAL_OPTIONS,
   PALETTES,
@@ -470,15 +471,18 @@ export function MobileMenuModal({
             )}
           </button>
 
-          <div className="pt-0.5 text-center">
+          <div className="pt-0.5 text-center flex flex-col items-center">
             <a
               href="https://ritmxoid.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block text-xs font-medium text-gray-400 hover:text-purple-300 transition py-1 px-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+              className="inline-block text-xs font-medium text-gray-400 hover:text-purple-300 transition pt-1 pb-0.5 px-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
             >
               ...by RitmXoid
             </a>
+            <span className="text-[10px] leading-tight font-mono tabular-nums text-gray-500">
+              v{APP_VERSION}
+            </span>
           </div>
         </div>
       </div>
