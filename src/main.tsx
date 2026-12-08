@@ -5,20 +5,67 @@ import App from './App.tsx';
 import {I18nProvider} from './i18n/I18nContext.tsx';
 import './index.css';
 
+let isReloadingForSwUpdate = false;
+let hasPendingSwReload = false;
+
+const isRecordingActive = () =>
+  typeof document !== 'undefined' &&
+  (document.documentElement.dataset.recording === 'true' ||
+    document.querySelector('[data-recording="true"]') !== null);
+
+const reloadForNewVersion = () => {
+  if (isReloadingForSwUpdate) return;
+  if (isRecordingActive()) {
+    hasPendingSwReload = true;
+    return;
+  }
+  isReloadingForSwUpdate = true;
+  window.location.reload();
+};
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) {
+      reloadForNewVersion();
+    }
+  });
+}
+
 registerSW({
   immediate: true,
   onNeedRefresh() {
-    // Do not interrupt active audio/video playback with a forced reload;
-    // the waiting Service Worker will activate cleanly on next launch/refresh.
+    // Fallback for clients upgrading from older waiting-style SW builds
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.getRegistration().then((reg) => {
+        if (reg?.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      });
+    }
   },
   onRegisteredSW(_swUrl, registration) {
     if (!registration) return;
-    window.setInterval(() => {
-      void registration.update();
-    }, 15 * 60 * 1000);
+
+    if (registration.waiting) {
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    }
+
+    const checkForUpdates = () => {
+      if (hasPendingSwReload && !isRecordingActive()) {
+        reloadForNewVersion();
+        return;
+      }
+      void registration.update().catch(() => {});
+    };
+
+    // Check immediately after startup so returning users get the latest release right away
+    window.setTimeout(checkForUpdates, 1200);
+    window.setInterval(checkForUpdates, 5 * 60 * 1000);
+    window.addEventListener('focus', checkForUpdates);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        void registration.update();
+        checkForUpdates();
       }
     });
   },

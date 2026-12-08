@@ -6607,6 +6607,7 @@ export default function App() {
   return (
     <div
       data-app-version={APP_VERSION}
+      data-recording={isRecording ? 'true' : undefined}
       onPointerDown={handleStagePointerDown}
       onPointerMove={handleStagePointerMove}
       onPointerUp={handleStagePointerUp}
