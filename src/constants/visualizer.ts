@@ -10,6 +10,9 @@ export const DEMO_COSMIC_COVER = demoCosmicImg;
 export const VIZ_CAROUSEL_MODE_ID = -1;
 export const CAROUSEL_INTERVAL_OPTIONS = [5, 10, 15, 20, 25, 30] as const;
 export type CarouselIntervalSec = (typeof CAROUSEL_INTERVAL_OPTIONS)[number];
+export const STAGE_MEDIA_INTERVAL_OPTIONS = [1, 3, 5, 6, 7, 10, 12] as const;
+export type StageMediaIntervalSec = (typeof STAGE_MEDIA_INTERVAL_OPTIONS)[number];
+export const DEFAULT_STAGE_MEDIA_INTERVAL_SEC: StageMediaIntervalSec = 5;
 
 // Ambient/backdrop layers that blend cleanly behind any foreground visualizer without clutter
 export const AMBIENT_MIX_POOL = [0, 4, 8, 9, 10, 11, 12, 13, 16, 19, 20, 22, 24, 26, 28, 29];

@@ -53,9 +53,12 @@ import {
   CAROUSEL_INTERVAL_OPTIONS,
   createRandomVisualDna,
   DEFAULT_COVER_IMAGE,
+  DEFAULT_STAGE_MEDIA_INTERVAL_SEC,
   EQ_BANDS,
   PALETTES,
   pickRandomMixLayers,
+  STAGE_MEDIA_INTERVAL_OPTIONS,
+  StageMediaIntervalSec,
   VIZ_CAROUSEL_MODE_ID,
   VIZ_MODES,
 } from './constants/visualizer';
@@ -165,6 +168,7 @@ const STORAGE_INSTALL_PROMO_KEY = 'yritmx_install_promo_seen';
 const STORAGE_RECORD_RENDER_MODE_KEY = 'yritmx_record_render_mode';
 const STORAGE_CAROUSEL_MODE_KEY = 'yritmx_carousel_mode';
 const STORAGE_CAROUSEL_INTERVAL_KEY = 'yritmx_carousel_interval_sec';
+const STORAGE_STAGE_MEDIA_INTERVAL_KEY = 'yritmx_stage_media_interval_sec';
 const STORAGE_MANUAL_AUDIUS_KEY = 'yritmx_manual_audius';
 const STORAGE_DEFAULT_AUDIUS_BOTH_SEEDED_KEY = 'yritmx_audius_both_v1';
 const STORAGE_DELETED_AUDIUS_DEFAULTS_KEY = 'yritmx_deleted_audius_defaults';
@@ -713,6 +717,16 @@ export default function App() {
   const [showCoverCaption, setShowCoverCaption] = useState(false);
   const [stageMediaQueue, setStageMediaQueue] = useState<StageMediaItem[]>([]);
   const [stageMediaIndex, setStageMediaIndex] = useState(0);
+  const [stageMediaIntervalSec, setStageMediaIntervalSec] = useState<StageMediaIntervalSec>(() => {
+    try {
+      const parsed = Number(localStorage.getItem(STORAGE_STAGE_MEDIA_INTERVAL_KEY));
+      return (STAGE_MEDIA_INTERVAL_OPTIONS as readonly number[]).includes(parsed)
+        ? (parsed as StageMediaIntervalSec)
+        : DEFAULT_STAGE_MEDIA_INTERVAL_SEC;
+    } catch {
+      return DEFAULT_STAGE_MEDIA_INTERVAL_SEC;
+    }
+  });
   const [cameraOverlayActive, setCameraOverlayActive] = useState(false);
   const [recordingElapsedSec, setRecordingElapsedSec] = useState(0);
   const [isStageMediaOpen, setIsStageMediaOpen] = useState(false);
@@ -1396,6 +1410,20 @@ export default function App() {
     [showToast, studioT]
   );
 
+  const handleChangeStageMediaInterval = useCallback(
+    (sec: StageMediaIntervalSec) => {
+      setStageMediaIntervalSec(sec);
+      try {
+        localStorage.setItem(STORAGE_STAGE_MEDIA_INTERVAL_KEY, String(sec));
+      } catch {
+        // ignore storage errors
+      }
+      showToast(studioT.customMediaIntervalToast(sec), 'info');
+      trackEvent('stage_media_interval', { interval_sec: sec });
+    },
+    [showToast, studioT]
+  );
+
   useEffect(() => {
     if (!isCarouselMode || (!isPlaying && !isRecording)) return;
     const id = window.setInterval(() => {
@@ -1598,6 +1626,17 @@ export default function App() {
   }, [isRecordArmed]);
 
   useEffect(() => {
+    if (!currentTrack?.isRadio) return;
+    window.clearTimeout(playHoldTimerRef.current);
+    playHoldTriggeredRef.current = false;
+    setIsHoldingPlay(false);
+    if (isRecordArmedRef.current && !isRecordingRef.current) {
+      isRecordArmedRef.current = false;
+      setIsRecordArmed(false);
+    }
+  }, [currentTrack?.isRadio]);
+
+  useEffect(() => {
     isStudioModeRef.current = isStudioMode;
   }, [isStudioMode]);
 
@@ -1791,11 +1830,11 @@ export default function App() {
         vid.removeAttribute('crossorigin');
       }
       vid.preload = 'auto';
-      vid.loop = stageMediaQueue.length <= 1;
+      vid.loop = true;
       vid.src = customStageMedia.src;
       vid.load();
     } else {
-      vid.loop = stageMediaQueue.length <= 1;
+      vid.loop = true;
     }
 
     const activeTrackType = playlistRef.current[currentIndexRef.current]?.mediaType;
@@ -2091,6 +2130,13 @@ export default function App() {
           videoEl.removeAttribute('src');
           videoEl.load();
         }
+      }
+      if (track.isRadio && isRecordArmedRef.current && !isRecordingRef.current) {
+        window.clearTimeout(playHoldTimerRef.current);
+        playHoldTriggeredRef.current = false;
+        isRecordArmedRef.current = false;
+        setIsRecordArmed(false);
+        setIsHoldingPlay(false);
       }
       const hasFullscreenBackdropOnly = Boolean(
         customStageMediaRef.current &&
@@ -4139,6 +4185,7 @@ export default function App() {
         customStageMedia,
         stageMediaQueue: stageMediaQueueSnapshot,
         stageMediaIndex: stageMediaIndexSnapshot,
+        stageMediaSlideDurationSec: stageMediaIntervalSec,
         stageAudio: isMainFullscreenMedia ? stageAudio : null,
         coverFrameMotion,
         coverRotationTarget,
@@ -4209,6 +4256,7 @@ export default function App() {
     showOrbs,
     showToast,
     stageAudio,
+    stageMediaIntervalSec,
     startLiveMediaRecording,
     studioT,
     uiVisible,
@@ -4218,6 +4266,11 @@ export default function App() {
   ]);
 
   const startStudioRecording = useCallback(async () => {
+    if (playlistRef.current[currentIndexRef.current]?.isRadio) {
+      isRecordArmedRef.current = false;
+      setIsRecordArmed(false);
+      return;
+    }
     if (recordRenderMode === 'offline') {
       await startOfflineRenderExport();
       return;
@@ -5279,15 +5332,17 @@ export default function App() {
     );
   }, []);
 
-  // Auto-advance multi-photo background slideshow every 5 seconds while playing or recording live
+  // Auto-advance multi-photo / multi-video background sequence at configured interval while playing or recording live
   useEffect(() => {
-    if (customStageMedia?.kind !== 'image' || stageMediaQueue.length <= 1) return;
+    if (!customStageMedia || customStageMedia.kind === 'camera' || stageMediaQueue.length <= 1) {
+      return;
+    }
     if (!isPlaying && !isRecording) return;
     if (offlineExportState) return;
 
     const timerId = window.setTimeout(() => {
       advanceStageMedia(1);
-    }, 5000);
+    }, stageMediaIntervalSec * 1000);
     return () => window.clearTimeout(timerId);
   }, [
     advanceStageMedia,
@@ -5296,6 +5351,7 @@ export default function App() {
     isPlaying,
     isRecording,
     offlineExportState,
+    stageMediaIntervalSec,
     stageMediaQueue.length,
   ]);
 
@@ -5525,7 +5581,7 @@ export default function App() {
         if (vid) {
           vid.removeAttribute('crossorigin');
           vid.preload = 'auto';
-          vid.loop = nextItems.length <= 1;
+          vid.loop = true;
           vid.src = first.src;
           vid.load();
           if (isPlayingRef.current || isRecordingRef.current) {
@@ -6527,11 +6583,15 @@ export default function App() {
   const handlePlayHoldStart = () => {
     window.clearTimeout(playHoldTimerRef.current);
     playHoldTriggeredRef.current = false;
+    if (currentTrack?.isRadio || isRecordingRef.current) {
+      setIsHoldingPlay(false);
+      return;
+    }
     setIsHoldingPlay(true);
     playHoldTimerRef.current = window.setTimeout(() => {
       playHoldTriggeredRef.current = true;
       setIsHoldingPlay(false);
-      if (isRecordingRef.current) return;
+      if (isRecordingRef.current || playlistRef.current[currentIndexRef.current]?.isRadio) return;
 
       const isMainMedia =
         currentTrack?.mediaType === 'video' || currentTrack?.mediaType === 'image';
@@ -6597,7 +6657,7 @@ export default function App() {
       stopStudioRecording();
       return;
     }
-    if (isRecordArmed) {
+    if (isRecordArmed && !currentTrack?.isRadio) {
       void startStudioRecording();
       return;
     }
@@ -6649,7 +6709,7 @@ export default function App() {
         coverRotationTarget={coverRotationTarget}
         coverCaptionTitle={showCoverCaption ? coverDisplayTitle ?? null : null}
         coverCaptionArtist={showCoverCaption ? coverDisplayArtist ?? null : null}
-        isRecordArmed={isRecordArmed}
+        isRecordArmed={isRecordArmed && !currentTrack?.isRadio}
         recordAspect={recordAspect}
         recordQuality={recordQuality}
         isRecording={isRecording}
@@ -6659,7 +6719,7 @@ export default function App() {
         onStudioToast={(msg) => showToast(msg, 'info')}
       />
 
-      {isRecordArmed && (
+      {isRecordArmed && !currentTrack?.isRadio && (
         <StudioRecordBar
           aspect={recordAspect}
           quality={recordQuality}
@@ -7757,16 +7817,22 @@ export default function App() {
               <button
                 type="button"
                 data-play-toggle="true"
-                onPointerDown={handlePlayHoldStart}
-                onPointerUp={handlePlayHoldCancel}
-                onPointerLeave={handlePlayHoldCancel}
-                onPointerCancel={handlePlayHoldCancel}
+                onPointerDown={currentTrack?.isRadio ? undefined : handlePlayHoldStart}
+                onPointerUp={currentTrack?.isRadio ? undefined : handlePlayHoldCancel}
+                onPointerLeave={currentTrack?.isRadio ? undefined : handlePlayHoldCancel}
+                onPointerCancel={currentTrack?.isRadio ? undefined : handlePlayHoldCancel}
                 onClick={handlePlayButtonClick}
-                title={studioT.holdPlayHintTitle}
+                title={
+                  currentTrack?.isRadio
+                    ? isPlaying
+                      ? t.pauseLabel
+                      : t.playLabel
+                    : studioT.holdPlayHintTitle
+                }
                 aria-label={
                   isRecording
                     ? studioT.recordingStopAria
-                    : isRecordArmed
+                    : isRecordArmed && !currentTrack?.isRadio
                     ? studioT.recordPlayAria
                     : isPlaying
                     ? t.pauseLabel
@@ -7775,16 +7841,16 @@ export default function App() {
                 className={`relative w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-lg transition-all duration-300 cursor-pointer select-none touch-none ${
                   isRecording
                     ? 'bg-gradient-to-tr from-red-700 to-rose-500 shadow-red-900/70 ring-2 ring-red-300/80 scale-105'
-                    : isRecordArmed
+                    : isRecordArmed && !currentTrack?.isRadio
                     ? 'bg-gradient-to-tr from-red-600 to-rose-500 shadow-red-900/60 ring-2 ring-white/40 hover:scale-105'
-                    : isHoldingPlay
+                    : isHoldingPlay && !currentTrack?.isRadio
                     ? 'bg-gradient-to-tr from-rose-600 to-purple-600 shadow-rose-900/60 ring-2 ring-rose-400/70 scale-95'
                     : 'bg-gradient-to-tr from-purple-600 to-pink-500 shadow-purple-900/50 hover:scale-105'
                 }`}
               >
                 {isRecording ? (
                   <Square className="w-5 h-5 fill-current" />
-                ) : isRecordArmed ? (
+                ) : isRecordArmed && !currentTrack?.isRadio ? (
                   <>
                     <Video className="w-5 h-5" />
                     <span
@@ -8011,6 +8077,7 @@ export default function App() {
         showCoverCaption={showCoverCaption}
         fileQueueCount={stageMediaQueue.length}
         fileQueueIndex={stageMediaIndex}
+        fileIntervalSec={stageMediaIntervalSec}
         cameraOverlayActive={cameraOverlayActive}
         trackVolume={volume}
         isTrackMuted={isMuted}
@@ -8021,6 +8088,7 @@ export default function App() {
         onTriggerPickFile={() => customBgInputRef.current?.click()}
         onPrevFileItem={() => advanceStageMedia(-1)}
         onNextFileItem={() => advanceStageMedia(1)}
+        onChangeFileInterval={handleChangeStageMediaInterval}
         onToggleCamera={() => void handleToggleCamera()}
         onFlipCamera={() => void handleFlipCamera()}
         onToggleMic={() => void handleToggleMicrophone()}

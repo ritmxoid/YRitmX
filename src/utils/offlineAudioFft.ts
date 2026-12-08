@@ -142,7 +142,7 @@ export async function decodeAndApplyEqAudio(
  * into a single continuous AudioBuffer matching playlist clip start/end offsets.
  */
 export function concatenateAudioSegments(
-  segments: Array<{ buffer: AudioBuffer | null; durationSec: number }>,
+  segments: Array<{ buffer: AudioBuffer | null; durationSec: number; loop?: boolean }>,
   sampleRate = 48000,
   channels = 2
 ): AudioBuffer | null {
@@ -170,21 +170,30 @@ export function concatenateAudioSegments(
         const srcCh = Math.min(ch, buf.numberOfChannels - 1);
         const srcData = buf.getChannelData(srcCh);
 
-        if (srcRate === sampleRate) {
-          const available = Math.min(copyCount, srcData.length);
-          if (available > 0) {
-            dstData.set(srcData.subarray(0, available), offsetFrames);
-          }
-        } else {
-          // Linear resample when video clip sample rates differ from output sample rate
-          const ratio = srcRate / sampleRate;
-          for (let i = 0; i < copyCount; i++) {
-            const pos = i * ratio;
-            const i0 = Math.floor(pos);
-            if (i0 >= srcData.length) break;
-            const i1 = Math.min(srcData.length - 1, i0 + 1);
-            const frac = pos - i0;
-            dstData[offsetFrames + i] = srcData[i0] * (1 - frac) + srcData[i1] * frac;
+        if (srcData.length > 0) {
+          if (srcRate === sampleRate) {
+            if (seg.loop && copyCount > srcData.length) {
+              for (let i = 0; i < copyCount; i++) {
+                dstData[offsetFrames + i] = srcData[i % srcData.length];
+              }
+            } else {
+              const available = Math.min(copyCount, srcData.length);
+              if (available > 0) {
+                dstData.set(srcData.subarray(0, available), offsetFrames);
+              }
+            }
+          } else {
+            // Linear resample when video clip sample rates differ from output sample rate
+            const ratio = srcRate / sampleRate;
+            for (let i = 0; i < copyCount; i++) {
+              const rawPos = i * ratio;
+              const pos = seg.loop ? rawPos % srcData.length : rawPos;
+              const i0 = Math.floor(pos);
+              if (i0 >= srcData.length) break;
+              const i1 = seg.loop ? (i0 + 1) % srcData.length : Math.min(srcData.length - 1, i0 + 1);
+              const frac = pos - i0;
+              dstData[offsetFrames + i] = srcData[i0] * (1 - frac) + srcData[i1] * frac;
+            }
           }
         }
       }

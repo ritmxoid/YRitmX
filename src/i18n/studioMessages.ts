@@ -113,6 +113,8 @@ export interface StudioMessages {
   carouselIntervalAria: string;
   carouselEnabledToast: (sec: number) => string;
   carouselIntervalToast: (sec: number) => string;
+  customMediaIntervalLabel: string;
+  customMediaIntervalToast: (sec: number) => string;
 }
 
 const EN_STUDIO: StudioMessages = {
@@ -229,6 +231,8 @@ const EN_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Carousel background interval',
   carouselEnabledToast: (sec) => `Carousel mode: switching background every ${sec}s`,
   carouselIntervalToast: (sec) => `Carousel interval: ${sec}s`,
+  customMediaIntervalLabel: 'Slide interval (photo & video)',
+  customMediaIntervalToast: (sec) => `Media sequence interval: ${sec}s`,
 };
 
 const RU_STUDIO: StudioMessages = {
@@ -345,6 +349,8 @@ const RU_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Интервал смены фона в карусели',
   carouselEnabledToast: (sec) => `Режим Карусель: смена фона каждые ${sec} с`,
   carouselIntervalToast: (sec) => `Интервал карусели: ${sec} с`,
+  customMediaIntervalLabel: 'Интервал смены фото и видео',
+  customMediaIntervalToast: (sec) => `Интервал смены фото и видео: ${sec} с`,
 };
 
 const UK_STUDIO: StudioMessages = {
@@ -460,6 +466,8 @@ const UK_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Інтервал зміни фону в каруселі',
   carouselEnabledToast: (sec) => `Режим Карусель: зміна фону кожні ${sec} с`,
   carouselIntervalToast: (sec) => `Інтервал каруселі: ${sec} с`,
+  customMediaIntervalLabel: 'Інтервал зміни фото й відео',
+  customMediaIntervalToast: (sec) => `Інтервал зміни фото й відео: ${sec} с`,
 };
 
 const ES_STUDIO: StudioMessages = {
@@ -575,6 +583,8 @@ const ES_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Intervalo del carrusel de fondos',
   carouselEnabledToast: (sec) => `Modo Carrusel: cambio de fondo cada ${sec} s`,
   carouselIntervalToast: (sec) => `Intervalo de carrusel: ${sec} s`,
+  customMediaIntervalLabel: 'Intervalo de cambio (foto y vídeo)',
+  customMediaIntervalToast: (sec) => `Intervalo de secuencia: ${sec} s`,
 };
 
 const FR_STUDIO: StudioMessages = {
@@ -690,6 +700,8 @@ const FR_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Intervalle du carrousel',
   carouselEnabledToast: (sec) => `Mode Carrousel : changement toutes les ${sec} s`,
   carouselIntervalToast: (sec) => `Intervalle du carrousel : ${sec} s`,
+  customMediaIntervalLabel: 'Intervalle photo et vidéo',
+  customMediaIntervalToast: (sec) => `Intervalle de séquence : ${sec} s`,
 };
 
 const DE_STUDIO: StudioMessages = {
@@ -805,6 +817,8 @@ const DE_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Karussell-Intervall',
   carouselEnabledToast: (sec) => `Karussell: Hintergrundwechsel alle ${sec} s`,
   carouselIntervalToast: (sec) => `Karussell-Intervall: ${sec} s`,
+  customMediaIntervalLabel: 'Wechselintervall (Foto & Video)',
+  customMediaIntervalToast: (sec) => `Sequenz-Intervall: ${sec} s`,
 };
 
 const IT_STUDIO: StudioMessages = {
@@ -920,6 +934,8 @@ const IT_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Intervallo carosello sfondi',
   carouselEnabledToast: (sec) => `Carosello attivo: cambio ogni ${sec} s`,
   carouselIntervalToast: (sec) => `Intervallo carosello: ${sec} s`,
+  customMediaIntervalLabel: 'Intervallo foto e video',
+  customMediaIntervalToast: (sec) => `Intervallo sequenza: ${sec} s`,
 };
 
 const PT_STUDIO: StudioMessages = {
@@ -1035,6 +1051,8 @@ const PT_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Intervalo do carrossel',
   carouselEnabledToast: (sec) => `Carrossel: troca de fundo a cada ${sec} s`,
   carouselIntervalToast: (sec) => `Intervalo do carrossel: ${sec} s`,
+  customMediaIntervalLabel: 'Intervalo de foto e vídeo',
+  customMediaIntervalToast: (sec) => `Intervalo da sequência: ${sec} s`,
 };
 
 const ZH_STUDIO: StudioMessages = {
@@ -1150,6 +1168,8 @@ const ZH_STUDIO: StudioMessages = {
   carouselIntervalAria: '背景轮播切换间隔',
   carouselEnabledToast: (sec) => `轮播模式：每 ${sec} 秒自动切换背景`,
   carouselIntervalToast: (sec) => `轮播间隔：${sec} 秒`,
+  customMediaIntervalLabel: '照片/视频切换间隔',
+  customMediaIntervalToast: (sec) => `切换间隔：${sec} 秒`,
 };
 
 const JA_STUDIO: StudioMessages = {
@@ -1265,6 +1285,8 @@ const JA_STUDIO: StudioMessages = {
   carouselIntervalAria: 'カルーセル切替間隔',
   carouselEnabledToast: (sec) => `カルーセル：${sec}秒ごとに背景を切替`,
   carouselIntervalToast: (sec) => `カルーセル間隔：${sec}秒`,
+  customMediaIntervalLabel: '写真・動画の切替間隔',
+  customMediaIntervalToast: (sec) => `切替間隔：${sec}秒`,
 };
 
 const KO_STUDIO: StudioMessages = {
@@ -1380,6 +1402,8 @@ const KO_STUDIO: StudioMessages = {
   carouselIntervalAria: '캐러셀 배경 전환 간격',
   carouselEnabledToast: (sec) => `캐러셀 모드: ${sec}초마다 배경 전환`,
   carouselIntervalToast: (sec) => `캐러셀 간격: ${sec}초`,
+  customMediaIntervalLabel: '사진·동영상 전환 간격',
+  customMediaIntervalToast: (sec) => `전환 간격: ${sec}초`,
 };
 
 const TR_STUDIO: StudioMessages = {
@@ -1495,6 +1519,8 @@ const TR_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Karusel arka plan geçiş aralığı',
   carouselEnabledToast: (sec) => `Karusel modu: her ${sec} sn’de arka plan değişir`,
   carouselIntervalToast: (sec) => `Karusel aralığı: ${sec} sn`,
+  customMediaIntervalLabel: 'Fotoğraf ve video geçiş aralığı',
+  customMediaIntervalToast: (sec) => `Geçiş aralığı: ${sec} sn`,
 };
 
 const PL_STUDIO: StudioMessages = {
@@ -1610,6 +1636,8 @@ const PL_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Interwał zmiany tła w karuzeli',
   carouselEnabledToast: (sec) => `Karuzela: zmiana tła co ${sec} s`,
   carouselIntervalToast: (sec) => `Interwał karuzeli: ${sec} s`,
+  customMediaIntervalLabel: 'Interwał zdjęć i wideo',
+  customMediaIntervalToast: (sec) => `Interwał zmiany: ${sec} s`,
 };
 
 const AR_STUDIO: StudioMessages = {
@@ -1725,6 +1753,8 @@ const AR_STUDIO: StudioMessages = {
   carouselIntervalAria: 'الفاصل الزمني لتبديل الخلفية',
   carouselEnabledToast: (sec) => `وضع الدوّار: تغيير الخلفية كل ${sec} ث`,
   carouselIntervalToast: (sec) => `الفاصل الزمني للدوّار: ${sec} ث`,
+  customMediaIntervalLabel: 'الفاصل الزمني للصور والفيديو',
+  customMediaIntervalToast: (sec) => `الفاصل الزمني للتبديل: ${sec} ث`,
 };
 
 const HI_STUDIO: StudioMessages = {
@@ -1840,6 +1870,8 @@ const HI_STUDIO: StudioMessages = {
   carouselIntervalAria: 'कैरोसेल पृष्ठभूमि अंतराल',
   carouselEnabledToast: (sec) => `कैरोसेल मोड: हर ${sec} से. में पृष्ठभूमि बदलाव`,
   carouselIntervalToast: (sec) => `कैरोसेल अंतराल: ${sec} से.`,
+  customMediaIntervalLabel: 'फ़ोटो और वीडियो बदलने का अंतराल',
+  customMediaIntervalToast: (sec) => `बदलने का अंतराल: ${sec} से.`,
 };
 
 const UZ_STUDIO: StudioMessages = {
@@ -1955,6 +1987,8 @@ const UZ_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Karusel fon almashish oralig‘i',
   carouselEnabledToast: (sec) => `Karusel rejimi: fon har ${sec} s da almashadi`,
   carouselIntervalToast: (sec) => `Karusel oralig‘i: ${sec} s`,
+  customMediaIntervalLabel: 'Rasm va video almashish oralig‘i',
+  customMediaIntervalToast: (sec) => `Almashish oralig‘i: ${sec} s`,
 };
 
 const KK_STUDIO: StudioMessages = {
@@ -2070,6 +2104,8 @@ const KK_STUDIO: StudioMessages = {
   carouselIntervalAria: 'Карусель фонын ауыстыру аралығы',
   carouselEnabledToast: (sec) => `Карусель режимі: фон әр ${sec} с сайын ауысады`,
   carouselIntervalToast: (sec) => `Карусель аралығы: ${sec} с`,
+  customMediaIntervalLabel: 'Фото мен бейне ауысу аралығы',
+  customMediaIntervalToast: (sec) => `Ауысу аралығы: ${sec} с`,
 };
 
 const STUDIO_MAP: Record<SupportedLang, StudioMessages> = {

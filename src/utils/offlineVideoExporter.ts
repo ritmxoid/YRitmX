@@ -80,6 +80,7 @@ export interface OfflineExportOptions {
   customStageMedia?: CustomStageMedia | null;
   stageMediaQueue?: StageMediaItem[];
   stageMediaIndex?: number;
+  stageMediaSlideDurationSec?: number;
   stageAudio?: StageBgAudio | null;
   coverFrameMotion?: FrameMotionMode;
   coverRotationTarget?: FrameRotationTarget;
@@ -583,6 +584,7 @@ export async function exportStudioVideoOffline(
     customStageMedia = null,
     stageMediaQueue = [],
     stageMediaIndex = 0,
+    stageMediaSlideDurationSec,
     stageAudio = null,
     coverFrameMotion = 'static',
     coverRotationTarget = 'none',
@@ -647,7 +649,7 @@ export async function exportStudioVideoOffline(
   const audioSegments: Array<{ buffer: AudioBuffer | null; durationSec: number }> = [];
   const orbImageMap = new Map<string, { img: HTMLImageElement; ok: boolean }>();
   const customQueueItems: CustomQueueRenderItem[] = [];
-  const customAudioSegments: Array<{ buffer: AudioBuffer | null; durationSec: number }> = [];
+  const customAudioSegments: Array<{ buffer: AudioBuffer | null; durationSec: number; loop?: boolean }> = [];
   let customQueueCycleDurationSec = 0;
   let customOverlayAudio: AudioBuffer | null = null;
   let stageBgAudioBuf: AudioBuffer | null = null;
@@ -763,6 +765,11 @@ export async function exportStudioVideoOffline(
       let customCursor = 0;
       const customSoundActive =
         customStageMedia.soundEnabled && customStageMedia.soundVolume > 0;
+      const validStageSlideSec =
+        Number.isFinite(stageMediaSlideDurationSec) && (stageMediaSlideDurationSec ?? 0) > 0
+          ? (stageMediaSlideDurationSec as number)
+          : imageSlideDurationSec;
+      const isMultiStageQueue = orderedQueue.length > 1;
 
       for (const item of orderedQueue) {
         throwIfAborted(signal);
@@ -785,12 +792,13 @@ export async function exportStudioVideoOffline(
             itemAudioBuf = overlayRes.buffer;
             itemAudioDur = overlayRes.durationSec;
           }
-          const dur =
-            itemVideoSource && itemVideoSource.duration > 0
-              ? itemVideoSource.duration
-              : itemAudioDur > 0
-              ? itemAudioDur
-              : imageSlideDurationSec;
+          const dur = isMultiStageQueue
+            ? validStageSlideSec
+            : itemVideoSource && itemVideoSource.duration > 0
+            ? itemVideoSource.duration
+            : itemAudioDur > 0
+            ? itemAudioDur
+            : validStageSlideSec;
           customQueueItems.push({
             kind: 'video',
             startSec: customCursor,
@@ -799,11 +807,15 @@ export async function exportStudioVideoOffline(
             videoSource: itemVideoSource,
             imageEl: null,
           });
-          customAudioSegments.push({ buffer: itemAudioBuf, durationSec: dur });
+          customAudioSegments.push({
+            buffer: itemAudioBuf,
+            durationSec: dur,
+            loop: isMultiStageQueue,
+          });
           customCursor += dur;
         } else {
           const itemImageEl = await loadImageSafe(item.src);
-          const dur = imageSlideDurationSec;
+          const dur = validStageSlideSec;
           customQueueItems.push({
             kind: 'image',
             startSec: customCursor,
@@ -1028,13 +1040,7 @@ export async function exportStudioVideoOffline(
           const itemTime =
             queueLen === 1
               ? time
-              : Math.max(
-                  0,
-                  Math.min(
-                    Math.max(0, activeCustom.videoSource.duration - 1e-4),
-                    cycleTime - activeCustom.startSec
-                  )
-                );
+              : Math.max(0, cycleTime - activeCustom.startSec);
           const cFrame = await activeCustom.videoSource.frameAt(itemTime);
           if (cFrame) {
             customSrc = cFrame;

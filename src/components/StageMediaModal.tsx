@@ -24,7 +24,11 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { DEFAULT_COVER_IMAGE } from '../constants/visualizer';
+import {
+  DEFAULT_COVER_IMAGE,
+  STAGE_MEDIA_INTERVAL_OPTIONS,
+  StageMediaIntervalSec,
+} from '../constants/visualizer';
 import { useI18n } from '../i18n/I18nContext';
 import { getStudioMessages } from '../i18n/studioMessages';
 import {
@@ -49,6 +53,7 @@ interface StageMediaModalProps {
   showCoverCaption: boolean;
   fileQueueCount: number;
   fileQueueIndex: number;
+  fileIntervalSec: number;
   cameraOverlayActive: boolean;
   trackVolume: number;
   isTrackMuted: boolean;
@@ -59,6 +64,7 @@ interface StageMediaModalProps {
   onTriggerPickFile: () => void;
   onPrevFileItem: () => void;
   onNextFileItem: () => void;
+  onChangeFileInterval: (sec: StageMediaIntervalSec) => void;
   onToggleCamera: () => void;
   onFlipCamera: () => void;
   onToggleMic: () => void;
@@ -94,6 +100,7 @@ export function StageMediaModal({
   showCoverCaption,
   fileQueueCount,
   fileQueueIndex,
+  fileIntervalSec,
   cameraOverlayActive,
   trackVolume,
   isTrackMuted,
@@ -104,6 +111,7 @@ export function StageMediaModal({
   onTriggerPickFile,
   onPrevFileItem,
   onNextFileItem,
+  onChangeFileInterval,
   onToggleCamera,
   onFlipCamera,
   onToggleMic,
@@ -381,6 +389,43 @@ export function StageMediaModal({
                 )}
               </div>
             </div>
+
+            {customMedia.kind !== 'camera' && fileQueueCount > 1 && (
+              <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-gray-300">
+                    {studioT.customMediaIntervalLabel}
+                  </span>
+                  <span className="text-[11px] font-mono tabular-nums text-purple-200 font-semibold">
+                    {studioT.carouselSecondsBtn(fileIntervalSec)}
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label={studioT.customMediaIntervalLabel}
+                  className="grid grid-cols-7 gap-1"
+                >
+                  {STAGE_MEDIA_INTERVAL_OPTIONS.map((sec) => {
+                    const active = fileIntervalSec === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onChangeFileInterval(sec)}
+                        className={`min-h-[44px] py-1.5 px-0.5 rounded-xl border text-[11px] font-semibold font-mono tabular-nums whitespace-nowrap transition cursor-pointer ${
+                          active
+                            ? 'bg-purple-600/35 border-purple-400/70 text-white shadow-sm shadow-purple-950/40'
+                            : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {studioT.carouselSecondsBtn(sec)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {cameraOverlayActive && (
               <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-rose-500/10 border border-rose-400/25">
