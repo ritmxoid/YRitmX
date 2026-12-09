@@ -1,7 +1,7 @@
 import defaultCoverImg from '../assets/images/default_yritmx_cover.svg';
 import demoCosmicImg from '../assets/images/demo_cosmic_cover_1794804181390.jpg';
 import demoSynthwaveImg from '../assets/images/demo_synthwave_cover_1794804180575.jpg';
-import { EqPreset, PaletteConfig, VisualDNA, VizModeConfig } from '../types/audio';
+import { EqPreset, PaletteConfig, StageMediaTransition, VisualDNA, VizModeConfig } from '../types/audio';
 
 export const DEFAULT_COVER_IMAGE = defaultCoverImg;
 export const DEMO_SYNTHWAVE_COVER = demoSynthwaveImg;
@@ -13,6 +13,20 @@ export type CarouselIntervalSec = (typeof CAROUSEL_INTERVAL_OPTIONS)[number];
 export const STAGE_MEDIA_INTERVAL_OPTIONS = [1, 3, 5, 6, 7, 10, 12] as const;
 export type StageMediaIntervalSec = (typeof STAGE_MEDIA_INTERVAL_OPTIONS)[number];
 export const DEFAULT_STAGE_MEDIA_INTERVAL_SEC: StageMediaIntervalSec = 5;
+export const STAGE_MEDIA_TRANSITION_OPTIONS: readonly StageMediaTransition[] = [
+  'dissolve',
+  'dots',
+  'slide-left',
+  'slide-right',
+  'zoom-center',
+  'curtain',
+];
+export const DEFAULT_STAGE_MEDIA_TRANSITION: StageMediaTransition = 'dissolve';
+
+export function getStageMediaTransitionDurationSec(intervalSec: number): number {
+  const safeInterval = Number.isFinite(intervalSec) && intervalSec > 0 ? intervalSec : 5;
+  return Math.min(0.9, Math.max(0.42, safeInterval * 0.36));
+}
 
 // Ambient/backdrop layers that blend cleanly behind any foreground visualizer without clutter
 export const AMBIENT_MIX_POOL = [0, 4, 8, 9, 10, 11, 12, 13, 16, 19, 20, 22, 24, 26, 28, 29];

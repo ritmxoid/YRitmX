@@ -54,10 +54,12 @@ import {
   createRandomVisualDna,
   DEFAULT_COVER_IMAGE,
   DEFAULT_STAGE_MEDIA_INTERVAL_SEC,
+  DEFAULT_STAGE_MEDIA_TRANSITION,
   EQ_BANDS,
   PALETTES,
   pickRandomMixLayers,
   STAGE_MEDIA_INTERVAL_OPTIONS,
+  STAGE_MEDIA_TRANSITION_OPTIONS,
   StageMediaIntervalSec,
   VIZ_CAROUSEL_MODE_ID,
   VIZ_MODES,
@@ -81,6 +83,7 @@ import {
   StageBgAudio,
   StageMediaDisplayMode,
   StageMediaItem,
+  StageMediaTransition,
   ToastMessage,
   Track,
   VisualDNA,
@@ -169,6 +172,7 @@ const STORAGE_RECORD_RENDER_MODE_KEY = 'yritmx_record_render_mode';
 const STORAGE_CAROUSEL_MODE_KEY = 'yritmx_carousel_mode';
 const STORAGE_CAROUSEL_INTERVAL_KEY = 'yritmx_carousel_interval_sec';
 const STORAGE_STAGE_MEDIA_INTERVAL_KEY = 'yritmx_stage_media_interval_sec';
+const STORAGE_STAGE_MEDIA_TRANSITION_KEY = 'yritmx_stage_media_transition';
 const STORAGE_MANUAL_AUDIUS_KEY = 'yritmx_manual_audius';
 const STORAGE_DEFAULT_AUDIUS_BOTH_SEEDED_KEY = 'yritmx_audius_both_v1';
 const STORAGE_DELETED_AUDIUS_DEFAULTS_KEY = 'yritmx_deleted_audius_defaults';
@@ -725,6 +729,16 @@ export default function App() {
         : DEFAULT_STAGE_MEDIA_INTERVAL_SEC;
     } catch {
       return DEFAULT_STAGE_MEDIA_INTERVAL_SEC;
+    }
+  });
+  const [stageMediaTransition, setStageMediaTransition] = useState<StageMediaTransition>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_STAGE_MEDIA_TRANSITION_KEY) as StageMediaTransition | null;
+      return saved && STAGE_MEDIA_TRANSITION_OPTIONS.includes(saved)
+        ? saved
+        : DEFAULT_STAGE_MEDIA_TRANSITION;
+    } catch {
+      return DEFAULT_STAGE_MEDIA_TRANSITION;
     }
   });
   const [cameraOverlayActive, setCameraOverlayActive] = useState(false);
@@ -1420,6 +1434,32 @@ export default function App() {
       }
       showToast(studioT.customMediaIntervalToast(sec), 'info');
       trackEvent('stage_media_interval', { interval_sec: sec });
+    },
+    [showToast, studioT]
+  );
+
+  const handleChangeStageMediaTransition = useCallback(
+    (next: StageMediaTransition) => {
+      setStageMediaTransition(next);
+      try {
+        localStorage.setItem(STORAGE_STAGE_MEDIA_TRANSITION_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      const label =
+        next === 'dissolve'
+          ? studioT.transitionDissolve
+          : next === 'dots'
+          ? studioT.transitionDots
+          : next === 'slide-left'
+          ? studioT.transitionSlideLeft
+          : next === 'slide-right'
+          ? studioT.transitionSlideRight
+          : next === 'zoom-center'
+          ? studioT.transitionZoomCenter
+          : studioT.transitionCurtain;
+      showToast(studioT.customMediaTransitionToast(label), 'info');
+      trackEvent('stage_media_transition', { transition: next });
     },
     [showToast, studioT]
   );
@@ -4186,6 +4226,7 @@ export default function App() {
         stageMediaQueue: stageMediaQueueSnapshot,
         stageMediaIndex: stageMediaIndexSnapshot,
         stageMediaSlideDurationSec: stageMediaIntervalSec,
+        stageMediaTransition,
         stageAudio: isMainFullscreenMedia ? stageAudio : null,
         coverFrameMotion,
         coverRotationTarget,
@@ -4257,6 +4298,7 @@ export default function App() {
     showToast,
     stageAudio,
     stageMediaIntervalSec,
+    stageMediaTransition,
     startLiveMediaRecording,
     studioT,
     uiVisible,
@@ -6698,6 +6740,9 @@ export default function App() {
         videoElementRef={videoRef}
         customStageMedia={customStageMedia}
         stageMediaQueue={stageMediaQueue}
+        stageMediaIndex={stageMediaIndex}
+        stageMediaIntervalSec={stageMediaIntervalSec}
+        stageMediaTransition={stageMediaTransition}
         cameraOverlayActive={cameraOverlayActive}
         customBgVideoElement={customBgVideoRef.current}
         customBgVideoElementRef={customBgVideoRef}
@@ -8078,6 +8123,7 @@ export default function App() {
         fileQueueCount={stageMediaQueue.length}
         fileQueueIndex={stageMediaIndex}
         fileIntervalSec={stageMediaIntervalSec}
+        fileTransition={stageMediaTransition}
         cameraOverlayActive={cameraOverlayActive}
         trackVolume={volume}
         isTrackMuted={isMuted}
@@ -8089,6 +8135,7 @@ export default function App() {
         onPrevFileItem={() => advanceStageMedia(-1)}
         onNextFileItem={() => advanceStageMedia(1)}
         onChangeFileInterval={handleChangeStageMediaInterval}
+        onChangeFileTransition={handleChangeStageMediaTransition}
         onToggleCamera={() => void handleToggleCamera()}
         onFlipCamera={() => void handleFlipCamera()}
         onToggleMic={() => void handleToggleMicrophone()}

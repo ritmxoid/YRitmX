@@ -115,6 +115,14 @@ export interface StudioMessages {
   carouselIntervalToast: (sec: number) => string;
   customMediaIntervalLabel: string;
   customMediaIntervalToast: (sec: number) => string;
+  customMediaTransitionLabel: string;
+  customMediaTransitionToast: (label: string) => string;
+  transitionDissolve: string;
+  transitionDots: string;
+  transitionSlideLeft: string;
+  transitionSlideRight: string;
+  transitionZoomCenter: string;
+  transitionCurtain: string;
 }
 
 const EN_STUDIO: StudioMessages = {
@@ -233,6 +241,14 @@ const EN_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Carousel interval: ${sec}s`,
   customMediaIntervalLabel: 'Slide interval (photo & video)',
   customMediaIntervalToast: (sec) => `Media sequence interval: ${sec}s`,
+  customMediaTransitionLabel: 'Slide transition',
+  customMediaTransitionToast: (label) => `Transition: ${label}`,
+  transitionDissolve: 'Dissolve',
+  transitionDots: 'Dots',
+  transitionSlideLeft: 'Swipe left',
+  transitionSlideRight: 'Swipe right',
+  transitionZoomCenter: 'Center zoom',
+  transitionCurtain: 'Curtain',
 };
 
 const RU_STUDIO: StudioMessages = {
@@ -351,6 +367,14 @@ const RU_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Интервал карусели: ${sec} с`,
   customMediaIntervalLabel: 'Интервал смены фото и видео',
   customMediaIntervalToast: (sec) => `Интервал смены фото и видео: ${sec} с`,
+  customMediaTransitionLabel: 'Переход слайдов',
+  customMediaTransitionToast: (label) => `Эффект перехода: ${label}`,
+  transitionDissolve: 'Растворение',
+  transitionDots: 'Из точек',
+  transitionSlideLeft: 'Смахивание ←',
+  transitionSlideRight: 'Смахивание →',
+  transitionZoomCenter: 'Из центра',
+  transitionCurtain: 'Шторка',
 };
 
 const UK_STUDIO: StudioMessages = {
@@ -468,6 +492,14 @@ const UK_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Інтервал каруселі: ${sec} с`,
   customMediaIntervalLabel: 'Інтервал зміни фото й відео',
   customMediaIntervalToast: (sec) => `Інтервал зміни фото й відео: ${sec} с`,
+  customMediaTransitionLabel: 'Перехід слайдів',
+  customMediaTransitionToast: (label) => `Ефект переходу: ${label}`,
+  transitionDissolve: 'Розчинення',
+  transitionDots: 'Із точок',
+  transitionSlideLeft: 'Змах ←',
+  transitionSlideRight: 'Змах →',
+  transitionZoomCenter: 'Із центру',
+  transitionCurtain: 'Шторка',
 };
 
 const ES_STUDIO: StudioMessages = {
@@ -585,6 +617,14 @@ const ES_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Intervalo de carrusel: ${sec} s`,
   customMediaIntervalLabel: 'Intervalo de cambio (foto y vídeo)',
   customMediaIntervalToast: (sec) => `Intervalo de secuencia: ${sec} s`,
+  customMediaTransitionLabel: 'Transición de diapositivas',
+  customMediaTransitionToast: (label) => `Transición: ${label}`,
+  transitionDissolve: 'Disolver',
+  transitionDots: 'Puntos',
+  transitionSlideLeft: 'Deslizar ←',
+  transitionSlideRight: 'Deslizar →',
+  transitionZoomCenter: 'Zoom centro',
+  transitionCurtain: 'Cortina',
 };
 
 const FR_STUDIO: StudioMessages = {
@@ -702,6 +742,14 @@ const FR_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Intervalle du carrousel : ${sec} s`,
   customMediaIntervalLabel: 'Intervalle photo et vidéo',
   customMediaIntervalToast: (sec) => `Intervalle de séquence : ${sec} s`,
+  customMediaTransitionLabel: 'Transition des vues',
+  customMediaTransitionToast: (label) => `Transition : ${label}`,
+  transitionDissolve: 'Fondu',
+  transitionDots: 'Points',
+  transitionSlideLeft: 'Glisser ←',
+  transitionSlideRight: 'Glisser →',
+  transitionZoomCenter: 'Zoom centre',
+  transitionCurtain: 'Rideau',
 };
 
 const DE_STUDIO: StudioMessages = {
@@ -819,6 +867,14 @@ const DE_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Karussell-Intervall: ${sec} s`,
   customMediaIntervalLabel: 'Wechselintervall (Foto & Video)',
   customMediaIntervalToast: (sec) => `Sequenz-Intervall: ${sec} s`,
+  customMediaTransitionLabel: 'Übergangseffekt',
+  customMediaTransitionToast: (label) => `Übergang: ${label}`,
+  transitionDissolve: 'Blende',
+  transitionDots: 'Punkte',
+  transitionSlideLeft: 'Wischen ←',
+  transitionSlideRight: 'Wischen →',
+  transitionZoomCenter: 'Zoom Mitte',
+  transitionCurtain: 'Vorhang',
 };
 
 const IT_STUDIO: StudioMessages = {
@@ -936,6 +992,14 @@ const IT_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Intervallo carosello: ${sec} s`,
   customMediaIntervalLabel: 'Intervallo foto e video',
   customMediaIntervalToast: (sec) => `Intervallo sequenza: ${sec} s`,
+  customMediaTransitionLabel: 'Transizione sequenza',
+  customMediaTransitionToast: (label) => `Transizione: ${label}`,
+  transitionDissolve: 'Dissolvi',
+  transitionDots: 'Punti',
+  transitionSlideLeft: 'Scorri ←',
+  transitionSlideRight: 'Scorri →',
+  transitionZoomCenter: 'Zoom centro',
+  transitionCurtain: 'Sipario',
 };
 
 const PT_STUDIO: StudioMessages = {
@@ -1053,6 +1117,14 @@ const PT_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Intervalo do carrossel: ${sec} s`,
   customMediaIntervalLabel: 'Intervalo de foto e vídeo',
   customMediaIntervalToast: (sec) => `Intervalo da sequência: ${sec} s`,
+  customMediaTransitionLabel: 'Transição dos slides',
+  customMediaTransitionToast: (label) => `Transição: ${label}`,
+  transitionDissolve: 'Dissolver',
+  transitionDots: 'Pontos',
+  transitionSlideLeft: 'Deslizar ←',
+  transitionSlideRight: 'Deslizar →',
+  transitionZoomCenter: 'Zoom centro',
+  transitionCurtain: 'Cortina',
 };
 
 const ZH_STUDIO: StudioMessages = {
@@ -1170,6 +1242,14 @@ const ZH_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `轮播间隔：${sec} 秒`,
   customMediaIntervalLabel: '照片/视频切换间隔',
   customMediaIntervalToast: (sec) => `切换间隔：${sec} 秒`,
+  customMediaTransitionLabel: '幻灯切换转场',
+  customMediaTransitionToast: (label) => `切换效果：${label}`,
+  transitionDissolve: '渐隐溶变',
+  transitionDots: '粒子点阵',
+  transitionSlideLeft: '向左轻扫',
+  transitionSlideRight: '向右轻扫',
+  transitionZoomCenter: '中心放大',
+  transitionCurtain: '幕布拉开',
 };
 
 const JA_STUDIO: StudioMessages = {
@@ -1287,6 +1367,14 @@ const JA_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `カルーセル間隔：${sec}秒`,
   customMediaIntervalLabel: '写真・動画の切替間隔',
   customMediaIntervalToast: (sec) => `切替間隔：${sec}秒`,
+  customMediaTransitionLabel: '切替トランジション',
+  customMediaTransitionToast: (label) => `切替効果：${label}`,
+  transitionDissolve: 'ディゾルブ',
+  transitionDots: 'ドット集散',
+  transitionSlideLeft: '左へスワイプ',
+  transitionSlideRight: '右へスワイプ',
+  transitionZoomCenter: '中央ズーム',
+  transitionCurtain: 'カーテン',
 };
 
 const KO_STUDIO: StudioMessages = {
@@ -1404,6 +1492,14 @@ const KO_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `캐러셀 간격: ${sec}초`,
   customMediaIntervalLabel: '사진·동영상 전환 간격',
   customMediaIntervalToast: (sec) => `전환 간격: ${sec}초`,
+  customMediaTransitionLabel: '슬라이드 전환 효과',
+  customMediaTransitionToast: (label) => `전환 효과: ${label}`,
+  transitionDissolve: '디졸브',
+  transitionDots: '도트 분해·조립',
+  transitionSlideLeft: '왼쪽 밀기',
+  transitionSlideRight: '오른쪽 밀기',
+  transitionZoomCenter: '중앙 확대',
+  transitionCurtain: '커튼 열기',
 };
 
 const TR_STUDIO: StudioMessages = {
@@ -1521,6 +1617,14 @@ const TR_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Karusel aralığı: ${sec} sn`,
   customMediaIntervalLabel: 'Fotoğraf ve video geçiş aralığı',
   customMediaIntervalToast: (sec) => `Geçiş aralığı: ${sec} sn`,
+  customMediaTransitionLabel: 'Slayt geçiş efekti',
+  customMediaTransitionToast: (label) => `Geçiş efekti: ${label}`,
+  transitionDissolve: 'Erime',
+  transitionDots: 'Noktalar',
+  transitionSlideLeft: 'Sola kaydır',
+  transitionSlideRight: 'Sağa kaydır',
+  transitionZoomCenter: 'Merkez yakın',
+  transitionCurtain: 'Perde',
 };
 
 const PL_STUDIO: StudioMessages = {
@@ -1638,6 +1742,14 @@ const PL_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Interwał karuzeli: ${sec} s`,
   customMediaIntervalLabel: 'Interwał zdjęć i wideo',
   customMediaIntervalToast: (sec) => `Interwał zmiany: ${sec} s`,
+  customMediaTransitionLabel: 'Efekt przejścia slajdów',
+  customMediaTransitionToast: (label) => `Przejście: ${label}`,
+  transitionDissolve: 'Przenikanie',
+  transitionDots: 'Z punktów',
+  transitionSlideLeft: 'Przesuń ←',
+  transitionSlideRight: 'Przesuń →',
+  transitionZoomCenter: 'Ze środka',
+  transitionCurtain: 'Kurtyna',
 };
 
 const AR_STUDIO: StudioMessages = {
@@ -1755,6 +1867,14 @@ const AR_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `الفاصل الزمني للدوّار: ${sec} ث`,
   customMediaIntervalLabel: 'الفاصل الزمني للصور والفيديو',
   customMediaIntervalToast: (sec) => `الفاصل الزمني للتبديل: ${sec} ث`,
+  customMediaTransitionLabel: 'تأثير انتقال الشرائح',
+  customMediaTransitionToast: (label) => `تأثير الانتقال: ${label}`,
+  transitionDissolve: 'تلاشي',
+  transitionDots: 'نقاط متجمعة',
+  transitionSlideLeft: 'سحب يساراً',
+  transitionSlideRight: 'سحب يميناً',
+  transitionZoomCenter: 'تكبير وسطي',
+  transitionCurtain: 'ستارة',
 };
 
 const HI_STUDIO: StudioMessages = {
@@ -1872,6 +1992,14 @@ const HI_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `कैरोसेल अंतराल: ${sec} से.`,
   customMediaIntervalLabel: 'फ़ोटो और वीडियो बदलने का अंतराल',
   customMediaIntervalToast: (sec) => `बदलने का अंतराल: ${sec} से.`,
+  customMediaTransitionLabel: 'स्लाइड संक्रमण प्रभाव',
+  customMediaTransitionToast: (label) => `संक्रमण: ${label}`,
+  transitionDissolve: 'विलीन',
+  transitionDots: 'बिंदु कण',
+  transitionSlideLeft: 'बाएँ स्वाइप',
+  transitionSlideRight: 'दाएँ स्वाइप',
+  transitionZoomCenter: 'केंद्र ज़ूम',
+  transitionCurtain: 'पर्दा',
 };
 
 const UZ_STUDIO: StudioMessages = {
@@ -1989,6 +2117,14 @@ const UZ_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Karusel oralig‘i: ${sec} s`,
   customMediaIntervalLabel: 'Rasm va video almashish oralig‘i',
   customMediaIntervalToast: (sec) => `Almashish oralig‘i: ${sec} s`,
+  customMediaTransitionLabel: 'Slayd o‘tish effekti',
+  customMediaTransitionToast: (label) => `O‘tish effekti: ${label}`,
+  transitionDissolve: 'Erish',
+  transitionDots: 'Nuqtalar',
+  transitionSlideLeft: 'Chapga ←',
+  transitionSlideRight: 'O‘ngga →',
+  transitionZoomCenter: 'Markazdan',
+  transitionCurtain: 'Parda',
 };
 
 const KK_STUDIO: StudioMessages = {
@@ -2106,6 +2242,14 @@ const KK_STUDIO: StudioMessages = {
   carouselIntervalToast: (sec) => `Карусель аралығы: ${sec} с`,
   customMediaIntervalLabel: 'Фото мен бейне ауысу аралығы',
   customMediaIntervalToast: (sec) => `Ауысу аралығы: ${sec} с`,
+  customMediaTransitionLabel: 'Слайд ауысу әсері',
+  customMediaTransitionToast: (label) => `Ауысу әсері: ${label}`,
+  transitionDissolve: 'Еру / шығу',
+  transitionDots: 'Нүктелерден',
+  transitionSlideLeft: 'Солға ←',
+  transitionSlideRight: 'Оңға →',
+  transitionZoomCenter: 'Ортадан',
+  transitionCurtain: 'Перде',
 };
 
 const STUDIO_MAP: Record<SupportedLang, StudioMessages> = {

@@ -1,11 +1,16 @@
 import {
+  ArrowLeft,
+  ArrowRight,
+  Blend,
   Camera,
   Check,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   Disc3,
   EyeOff,
   Film,
+  Grip,
   Image as ImageIcon,
   ImagePlus,
   Lock,
@@ -23,10 +28,12 @@ import {
   Volume2,
   VolumeX,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   DEFAULT_COVER_IMAGE,
   STAGE_MEDIA_INTERVAL_OPTIONS,
+  STAGE_MEDIA_TRANSITION_OPTIONS,
   StageMediaIntervalSec,
 } from '../constants/visualizer';
 import { useI18n } from '../i18n/I18nContext';
@@ -37,6 +44,7 @@ import {
   FrameMotionMode,
   FrameRotationTarget,
   StageBgAudio,
+  StageMediaTransition,
 } from '../types/audio';
 
 interface StageMediaModalProps {
@@ -54,6 +62,7 @@ interface StageMediaModalProps {
   fileQueueCount: number;
   fileQueueIndex: number;
   fileIntervalSec: number;
+  fileTransition: StageMediaTransition;
   cameraOverlayActive: boolean;
   trackVolume: number;
   isTrackMuted: boolean;
@@ -65,6 +74,7 @@ interface StageMediaModalProps {
   onPrevFileItem: () => void;
   onNextFileItem: () => void;
   onChangeFileInterval: (sec: StageMediaIntervalSec) => void;
+  onChangeFileTransition: (next: StageMediaTransition) => void;
   onToggleCamera: () => void;
   onFlipCamera: () => void;
   onToggleMic: () => void;
@@ -101,6 +111,7 @@ export function StageMediaModal({
   fileQueueCount,
   fileQueueIndex,
   fileIntervalSec,
+  fileTransition,
   cameraOverlayActive,
   trackVolume,
   isTrackMuted,
@@ -112,6 +123,7 @@ export function StageMediaModal({
   onPrevFileItem,
   onNextFileItem,
   onChangeFileInterval,
+  onChangeFileTransition,
   onToggleCamera,
   onFlipCamera,
   onToggleMic,
@@ -423,6 +435,76 @@ export function StageMediaModal({
                       </button>
                     );
                   })}
+                </div>
+
+                <div className="pt-2 border-t border-white/10 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-gray-300">
+                      {studioT.customMediaTransitionLabel}
+                    </span>
+                    <span className="text-[11px] font-medium text-purple-200 truncate">
+                      {fileTransition === 'dissolve'
+                        ? studioT.transitionDissolve
+                        : fileTransition === 'dots'
+                        ? studioT.transitionDots
+                        : fileTransition === 'slide-left'
+                        ? studioT.transitionSlideLeft
+                        : fileTransition === 'slide-right'
+                        ? studioT.transitionSlideRight
+                        : fileTransition === 'zoom-center'
+                        ? studioT.transitionZoomCenter
+                        : studioT.transitionCurtain}
+                    </span>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label={studioT.customMediaTransitionLabel}
+                    className="grid grid-cols-3 gap-1.5"
+                  >
+                    {STAGE_MEDIA_TRANSITION_OPTIONS.map((effect) => {
+                      const active = fileTransition === effect;
+                      const label =
+                        effect === 'dissolve'
+                          ? studioT.transitionDissolve
+                          : effect === 'dots'
+                          ? studioT.transitionDots
+                          : effect === 'slide-left'
+                          ? studioT.transitionSlideLeft
+                          : effect === 'slide-right'
+                          ? studioT.transitionSlideRight
+                          : effect === 'zoom-center'
+                          ? studioT.transitionZoomCenter
+                          : studioT.transitionCurtain;
+                      const IconComp =
+                        effect === 'dissolve'
+                          ? Blend
+                          : effect === 'dots'
+                          ? Grip
+                          : effect === 'slide-left'
+                          ? ArrowLeft
+                          : effect === 'slide-right'
+                          ? ArrowRight
+                          : effect === 'zoom-center'
+                          ? ZoomIn
+                          : Columns2;
+                      return (
+                        <button
+                          key={effect}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => onChangeFileTransition(effect)}
+                          className={`min-h-[42px] px-1.5 py-1.5 rounded-xl border text-[11px] font-medium flex items-center justify-center gap-1 whitespace-nowrap overflow-hidden transition cursor-pointer ${
+                            active
+                              ? 'bg-purple-600/35 border-purple-400/70 text-white shadow-sm shadow-purple-950/40'
+                              : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <IconComp className="w-3.5 h-3.5 shrink-0 opacity-90" />
+                          <span className="truncate">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}

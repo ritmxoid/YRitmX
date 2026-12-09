@@ -6,6 +6,13 @@ export type StageMediaDisplayMode = 'frame' | 'backdrop';
 export type FrameMotionMode = 'static' | 'floating';
 export type FrameRotationTarget = 'none' | 'frame-only' | 'both' | 'media-only';
 export type BackdropOverlayMode = 'visualizer' | 'orb-only' | 'clean';
+export type StageMediaTransition =
+  | 'dissolve'
+  | 'dots'
+  | 'slide-left'
+  | 'slide-right'
+  | 'zoom-center'
+  | 'curtain';
 
 export interface StageMediaItem {
   kind: 'image' | 'video';

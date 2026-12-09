@@ -18,6 +18,8 @@ import {
   CAROUSEL_INTERVAL_OPTIONS,
   createRandomVisualDna,
   DEFAULT_COVER_IMAGE,
+  DEFAULT_STAGE_MEDIA_TRANSITION,
+  getStageMediaTransitionDurationSec,
   PALETTES,
   VIZ_MODES,
 } from '../constants/visualizer';
@@ -29,6 +31,7 @@ import {
   RecordQualityPreset,
   StageBgAudio,
   StageMediaItem,
+  StageMediaTransition,
   Track,
   VisualDNA,
 } from '../types/audio';
@@ -39,6 +42,7 @@ import {
   OfflineAnalyserSampler,
   OfflineCorsAudioError,
 } from './offlineAudioFft';
+import { MediaTransitionState } from './stageTransitionRenderer';
 import { LiveOrbSnapshot, StudioFrameState } from './studioFrameRenderer';
 import {
   cloneOrbSnapshots,
@@ -81,6 +85,7 @@ export interface OfflineExportOptions {
   stageMediaQueue?: StageMediaItem[];
   stageMediaIndex?: number;
   stageMediaSlideDurationSec?: number;
+  stageMediaTransition?: StageMediaTransition;
   stageAudio?: StageBgAudio | null;
   coverFrameMotion?: FrameMotionMode;
   coverRotationTarget?: FrameRotationTarget;
@@ -958,6 +963,62 @@ export async function exportStudioVideoOffline(
       }
     }
 
+    const stageMediaTransitionMode: StageMediaTransition =
+      options.stageMediaTransition ?? DEFAULT_STAGE_MEDIA_TRANSITION;
+    let prevCustomQueueIdx = -1;
+    let prevCustomWrapCount = -1;
+    let lastCustomSnapCanvas: HTMLCanvasElement | null = null;
+    let lastCustomSnapW = 0;
+    let lastCustomSnapH = 0;
+    let transPrevCustomCanvas: HTMLCanvasElement | null = null;
+    let transPrevCustomW = 0;
+    let transPrevCustomH = 0;
+
+    const saveCustomSnapOffline = (src: CanvasImageSource, sw: number, sh: number) => {
+      if (sw <= 0 || sh <= 0) return;
+      const maxSide = 960;
+      const scale = Math.min(1, maxSide / Math.max(sw, sh));
+      const tw = Math.max(2, Math.round(sw * scale));
+      const th = Math.max(2, Math.round(sh * scale));
+      if (!lastCustomSnapCanvas) {
+        lastCustomSnapCanvas = document.createElement('canvas');
+      }
+      if (lastCustomSnapCanvas.width !== tw || lastCustomSnapCanvas.height !== th) {
+        lastCustomSnapCanvas.width = tw;
+        lastCustomSnapCanvas.height = th;
+      }
+      const sctx = lastCustomSnapCanvas.getContext('2d');
+      if (!sctx) return;
+      try {
+        sctx.clearRect(0, 0, tw, th);
+        sctx.drawImage(src, 0, 0, tw, th);
+        lastCustomSnapW = tw;
+        lastCustomSnapH = th;
+      } catch {
+        // ignore unready snap
+      }
+    };
+
+    const promoteOfflineSnapToTransPrev = () => {
+      if (!lastCustomSnapCanvas || lastCustomSnapW <= 0 || lastCustomSnapH <= 0) return;
+      if (!transPrevCustomCanvas) {
+        transPrevCustomCanvas = document.createElement('canvas');
+      }
+      if (
+        transPrevCustomCanvas.width !== lastCustomSnapW ||
+        transPrevCustomCanvas.height !== lastCustomSnapH
+      ) {
+        transPrevCustomCanvas.width = lastCustomSnapW;
+        transPrevCustomCanvas.height = lastCustomSnapH;
+      }
+      const tctx = transPrevCustomCanvas.getContext('2d');
+      if (!tctx) return;
+      tctx.clearRect(0, 0, lastCustomSnapW, lastCustomSnapH);
+      tctx.drawImage(lastCustomSnapCanvas, 0, 0);
+      transPrevCustomW = lastCustomSnapW;
+      transPrevCustomH = lastCustomSnapH;
+    };
+
     for (let frame = 0; frame < totalFrames; frame++) {
       throwIfAborted(signal);
       const time = frame / fps;
@@ -1019,18 +1080,60 @@ export async function exportStudioVideoOffline(
         }
       }
 
+      let offlineMediaTransition: MediaTransitionState | null = null;
+      let offlineBackdropTransition: MediaTransitionState | null = null;
+
       if (useCustomStageMedia && customStageMedia && customQueueItems.length > 0) {
         const queueLen = customQueueItems.length;
+        const wrapCount =
+          queueLen > 1 && customQueueCycleDurationSec > 0
+            ? Math.floor(time / customQueueCycleDurationSec)
+            : 0;
         const cycleTime =
           queueLen > 1 && customQueueCycleDurationSec > 0
-            ? time % customQueueCycleDurationSec
+            ? time - wrapCount * customQueueCycleDurationSec
             : time;
-        const activeCustom =
-          queueLen === 1
-            ? customQueueItems[0]
-            : customQueueItems.find(
-                (item) => cycleTime >= item.startSec && cycleTime < item.endSec
-              ) ?? customQueueItems[queueLen - 1];
+        let activeIdx = 0;
+        if (queueLen > 1) {
+          const foundIdx = customQueueItems.findIndex(
+            (item) => cycleTime >= item.startSec && cycleTime < item.endSec
+          );
+          activeIdx = foundIdx >= 0 ? foundIdx : queueLen - 1;
+        }
+        const activeCustom = customQueueItems[activeIdx];
+
+        let offlineCustomTrans: MediaTransitionState | null = null;
+        if (queueLen > 1) {
+          if (
+            prevCustomQueueIdx !== -1 &&
+            (activeIdx !== prevCustomQueueIdx || wrapCount !== prevCustomWrapCount)
+          ) {
+            promoteOfflineSnapToTransPrev();
+          }
+          prevCustomQueueIdx = activeIdx;
+          prevCustomWrapCount = wrapCount;
+
+          const slideElapsed = Math.max(0, cycleTime - activeCustom.startSec);
+          const transDur = Math.min(
+            activeCustom.durationSec * 0.85,
+            getStageMediaTransitionDurationSec(activeCustom.durationSec)
+          );
+          if (
+            (wrapCount > 0 || activeIdx > 0) &&
+            transPrevCustomCanvas &&
+            transPrevCustomW > 0 &&
+            transPrevCustomH > 0 &&
+            slideElapsed < transDur
+          ) {
+            offlineCustomTrans = {
+              prevSource: transPrevCustomCanvas,
+              prevWidth: transPrevCustomW,
+              prevHeight: transPrevCustomH,
+              progress: Math.max(0, Math.min(1, slideElapsed / Math.max(0.08, transDur))),
+              transition: stageMediaTransitionMode,
+            };
+          }
+        }
 
         let customSrc: CanvasImageSource | null = activeCustom.imageEl;
         let customW = activeCustom.imageEl?.naturalWidth ?? 0;
@@ -1055,15 +1158,20 @@ export async function exportStudioVideoOffline(
         }
 
         if (customSrc && customW > 0 && customH > 0) {
+          if (queueLen > 1 && !offlineCustomTrans) {
+            saveCustomSnapOffline(customSrc, customW, customH);
+          }
           if (isMainMediaClip || customStageMedia.displayMode === 'frame') {
             mediaSource = customSrc;
             mediaWidth = customW;
             mediaHeight = customH;
+            offlineMediaTransition = offlineCustomTrans;
             frameStudioActive = true;
           } else {
             backdropSource = customSrc;
             backdropWidth = customW;
             backdropHeight = customH;
+            offlineBackdropTransition = offlineCustomTrans;
             skipFallbackCenterOrb = true;
           }
         }
@@ -1130,11 +1238,13 @@ export async function exportStudioVideoOffline(
         mediaSource,
         mediaWidth,
         mediaHeight,
+        mediaTransition: offlineMediaTransition,
         coverCaptionTitle: captionVisible ? activeClip.track.title : null,
         coverCaptionArtist: captionVisible ? activeClip.track.artist : null,
         backdropSource,
         backdropWidth,
         backdropHeight,
+        backdropTransition: offlineBackdropTransition,
         backdropOverlay: isMainMediaClip
           ? 'clean'
           : useCustomStageMedia && customStageMedia?.displayMode === 'backdrop'

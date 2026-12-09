@@ -7,6 +7,11 @@ import {
 } from '../types/audio';
 import { OrbFxState, renderOrbFxFrame } from './orbEffectsRenderer';
 import {
+  drawMediaCoverWithTransition,
+  MediaTransitionScratchBuffers,
+  MediaTransitionState,
+} from './stageTransitionRenderer';
+import {
   createInitialStudioFrame,
   drawMediaCover,
   drawStudioEditOverlay,
@@ -160,6 +165,7 @@ export interface VisualizerSimState {
   softFrameCanvas?: HTMLCanvasElement;
   softMaskCanvas?: HTMLCanvasElement;
   spectrumCanvas?: HTMLCanvasElement;
+  transScratch?: MediaTransitionScratchBuffers;
   hexLatticeCaches?: Record<number, HexLatticeCache>;
 }
 
@@ -189,6 +195,7 @@ export interface RenderVisualizerFrameParams {
   mediaSource: CanvasImageSource | null;
   mediaWidth: number;
   mediaHeight: number;
+  mediaTransition?: MediaTransitionState | null;
   /** Optional track caption rendered beneath the cover frame/orb when enabled. */
   coverCaptionTitle?: string | null;
   coverCaptionArtist?: string | null;
@@ -196,6 +203,7 @@ export interface RenderVisualizerFrameParams {
   backdropSource?: CanvasImageSource | null;
   backdropWidth?: number;
   backdropHeight?: number;
+  backdropTransition?: MediaTransitionState | null;
   backdropOverlay?: BackdropOverlayMode;
   /** Skips drawing the default centered cover orb when recording with a fullscreen custom backdrop. */
   skipFallbackCenterOrb?: boolean;
@@ -651,11 +659,13 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
     mediaSource,
     mediaWidth,
     mediaHeight,
+    mediaTransition = null,
     coverCaptionTitle = null,
     coverCaptionArtist = null,
     backdropSource = null,
     backdropWidth = 0,
     backdropHeight = 0,
+    backdropTransition = null,
     backdropOverlay = 'visualizer',
     skipFallbackCenterOrb = false,
     showStudioOverlay = false,
@@ -665,6 +675,10 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
     resolveOrbImage,
     advanceOrbPhysics = false,
   } = params;
+
+  if (!sim.transScratch) {
+    sim.transScratch = {};
+  }
 
   const stepScale = Math.max(0.4, Math.min(3, dtSec * 60));
   sim.frameCounter += Math.max(1, Math.round(stepScale));
@@ -730,17 +744,32 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
   ctx.fillStyle = '#0a0a0c';
   ctx.fillRect(0, 0, width, height);
 
-  const hasCustomBackdrop = Boolean(backdropSource && backdropWidth > 0 && backdropHeight > 0);
+  const hasCustomBackdrop = Boolean(
+    (backdropSource && backdropWidth > 0 && backdropHeight > 0) ||
+      (backdropTransition?.prevSource &&
+        backdropTransition.prevWidth > 0 &&
+        backdropTransition.prevHeight > 0)
+  );
   const effectiveOverlay: BackdropOverlayMode =
     hasCustomBackdrop || backdropOverlay === 'clean'
       ? backdropOverlay
       : 'visualizer';
 
-  if (hasCustomBackdrop && backdropSource) {
+  if (hasCustomBackdrop) {
     ctx.save();
     ctx.globalAlpha = effectiveOverlay === 'visualizer' ? 0.72 + smoothBass * 0.14 : 1;
     ctx.translate(width * 0.5, height * 0.5);
-    drawMediaCover(ctx, backdropSource, backdropWidth, backdropHeight, width * 0.5, height * 0.5);
+    drawMediaCoverWithTransition(
+      ctx,
+      backdropSource,
+      backdropWidth,
+      backdropHeight,
+      width * 0.5,
+      height * 0.5,
+      backdropTransition,
+      sim.transScratch,
+      prefersReducedMotion
+    );
     ctx.restore();
 
     if (effectiveOverlay === 'visualizer') {
@@ -1994,13 +2023,39 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
         softCtx.globalCompositeOperation = 'source-over';
         softCtx.translate(bufPxW * 0.5, bufPxH * 0.5);
         softCtx.scale(tScale, tScale);
-        if (source && srcW > 0 && srcH > 0) {
+        const hasFrameOrTransMedia = Boolean(
+          (source && srcW > 0 && srcH > 0) ||
+            (mediaTransition?.prevSource &&
+              mediaTransition.prevWidth > 0 &&
+              mediaTransition.prevHeight > 0)
+        );
+        if (hasFrameOrTransMedia) {
           if (Math.abs(innerRot) > 0.0001) {
             softCtx.rotate(innerRot);
             const diagR = Math.hypot(drawRx, drawRy);
-            drawMediaCover(softCtx, source, srcW, srcH, diagR, diagR);
+            drawMediaCoverWithTransition(
+              softCtx,
+              source,
+              srcW,
+              srcH,
+              diagR,
+              diagR,
+              mediaTransition,
+              sim.transScratch,
+              prefersReducedMotion
+            );
           } else {
-            drawMediaCover(softCtx, source, srcW, srcH, drawRx, drawRy);
+            drawMediaCoverWithTransition(
+              softCtx,
+              source,
+              srcW,
+              srcH,
+              drawRx,
+              drawRy,
+              mediaTransition,
+              sim.transScratch,
+              prefersReducedMotion
+            );
           }
         } else {
           const fallbackGrad = softCtx.createRadialGradient(
@@ -2076,13 +2131,39 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
       ctx.save();
       ctx.clip();
 
-      if (source && srcW > 0 && srcH > 0) {
+      const hasFrameOrTransMedia = Boolean(
+        (source && srcW > 0 && srcH > 0) ||
+          (mediaTransition?.prevSource &&
+            mediaTransition.prevWidth > 0 &&
+            mediaTransition.prevHeight > 0)
+      );
+      if (hasFrameOrTransMedia) {
         if (Math.abs(innerRot) > 0.0001) {
           ctx.rotate(innerRot);
           const diagR = Math.hypot(drawRx, drawRy);
-          drawMediaCover(ctx, source, srcW, srcH, diagR, diagR);
+          drawMediaCoverWithTransition(
+            ctx,
+            source,
+            srcW,
+            srcH,
+            diagR,
+            diagR,
+            mediaTransition,
+            sim.transScratch,
+            prefersReducedMotion
+          );
         } else {
-          drawMediaCover(ctx, source, srcW, srcH, drawRx, drawRy);
+          drawMediaCoverWithTransition(
+            ctx,
+            source,
+            srcW,
+            srcH,
+            drawRx,
+            drawRy,
+            mediaTransition,
+            sim.transScratch,
+            prefersReducedMotion
+          );
         }
       } else {
         const fallbackGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, Math.max(drawRx, drawRy));

@@ -1,6 +1,11 @@
 import { MutableRefObject, PointerEvent as ReactPointerEvent, RefObject, useEffect, useRef } from 'react';
 import { getRecordingDimensions } from '../constants/recording';
-import { DEFAULT_COVER_IMAGE } from '../constants/visualizer';
+import {
+  DEFAULT_COVER_IMAGE,
+  DEFAULT_STAGE_MEDIA_INTERVAL_SEC,
+  DEFAULT_STAGE_MEDIA_TRANSITION,
+  getStageMediaTransitionDurationSec,
+} from '../constants/visualizer';
 import { useI18n } from '../i18n/I18nContext';
 import { getStudioMessages } from '../i18n/studioMessages';
 import {
@@ -11,8 +16,10 @@ import {
   RecordAspectRatio,
   RecordQualityPreset,
   StageMediaItem,
+  StageMediaTransition,
   VisualDNA,
 } from '../types/audio';
+import { MediaTransitionState } from '../utils/stageTransitionRenderer';
 import { createOrbFxState } from '../utils/orbEffectsRenderer';
 import {
   createInitialStudioFrame,
@@ -44,6 +51,9 @@ interface VisualizerCanvasProps {
   videoElementRef?: RefObject<HTMLVideoElement | null>;
   customStageMedia?: CustomStageMedia | null;
   stageMediaQueue?: StageMediaItem[];
+  stageMediaIndex?: number;
+  stageMediaIntervalSec?: number;
+  stageMediaTransition?: StageMediaTransition;
   cameraOverlayActive?: boolean;
   customBgVideoElement?: HTMLVideoElement | null;
   customBgVideoElementRef?: RefObject<HTMLVideoElement | null>;
@@ -79,6 +89,9 @@ export function VisualizerCanvas({
   videoElementRef,
   customStageMedia = null,
   stageMediaQueue = [],
+  stageMediaIndex = 0,
+  stageMediaIntervalSec = DEFAULT_STAGE_MEDIA_INTERVAL_SEC,
+  stageMediaTransition = DEFAULT_STAGE_MEDIA_TRANSITION,
   cameraOverlayActive = false,
   customBgVideoElement = null,
   customBgVideoElementRef,
@@ -153,6 +166,9 @@ export function VisualizerCanvas({
     videoElementRef,
     customStageMedia,
     stageMediaQueue,
+    stageMediaIndex,
+    stageMediaIntervalSec,
+    stageMediaTransition,
     cameraOverlayActive,
     customBgVideoElement,
     customBgVideoElementRef,
@@ -187,6 +203,9 @@ export function VisualizerCanvas({
     videoElementRef,
     customStageMedia,
     stageMediaQueue,
+    stageMediaIndex,
+    stageMediaIntervalSec,
+    stageMediaTransition,
     cameraOverlayActive,
     customBgVideoElement,
     customBgVideoElementRef,
@@ -301,6 +320,12 @@ export function VisualizerCanvas({
     let lastCustomSnapCanvas: HTMLCanvasElement | null = null;
     let lastCustomSnapW = 0;
     let lastCustomSnapH = 0;
+    let transPrevCanvas: HTMLCanvasElement | null = null;
+    let transPrevW = 0;
+    let transPrevH = 0;
+    let prevSlideKey = '';
+    let transStartMs = -1;
+    let waitingForNextReady = false;
 
     const saveCustomSnap = (src: CanvasImageSource, sw: number, sh: number) => {
       if (sw <= 0 || sh <= 0) return;
@@ -325,6 +350,23 @@ export function VisualizerCanvas({
       } catch {
         // ignore cross-origin or unready snapshot errors
       }
+    };
+
+    const promoteSnapToTransPrev = () => {
+      if (!lastCustomSnapCanvas || lastCustomSnapW <= 0 || lastCustomSnapH <= 0) return;
+      if (!transPrevCanvas) {
+        transPrevCanvas = document.createElement('canvas');
+      }
+      if (transPrevCanvas.width !== lastCustomSnapW || transPrevCanvas.height !== lastCustomSnapH) {
+        transPrevCanvas.width = lastCustomSnapW;
+        transPrevCanvas.height = lastCustomSnapH;
+      }
+      const tctx = transPrevCanvas.getContext('2d');
+      if (!tctx) return;
+      tctx.clearRect(0, 0, lastCustomSnapW, lastCustomSnapH);
+      tctx.drawImage(lastCustomSnapCanvas, 0, 0);
+      transPrevW = lastCustomSnapW;
+      transPrevH = lastCustomSnapH;
     };
 
     const sim = createVisualizerSimState(width, height);
@@ -420,6 +462,9 @@ export function VisualizerCanvas({
         videoElementRef: vidElRef,
         customStageMedia: customMediaNow,
         stageMediaQueue: customQueueNow,
+        stageMediaIndex: stageMediaIdxNow,
+        stageMediaIntervalSec: stageMediaIntervalSecNow,
+        stageMediaTransition: stageMediaTransitionNow,
         cameraOverlayActive: camPipNow,
         customBgVideoElement: customVidElProp,
         customBgVideoElementRef: customVidElRef,
@@ -539,10 +584,35 @@ export function VisualizerCanvas({
 
       const customApplies = Boolean(customMediaNow) || camPipNow;
       const hasMultiQueue = (customQueueNow?.length ?? 0) > 1;
-      if (!customApplies || !customMediaNow || customMediaNow.kind === 'camera') {
+      const trackSlideTransition =
+        customApplies &&
+        Boolean(customMediaNow) &&
+        customMediaNow?.kind !== 'camera' &&
+        hasMultiQueue;
+
+      if (!trackSlideTransition) {
         lastCustomSnapW = 0;
         lastCustomSnapH = 0;
+        transPrevW = 0;
+        transPrevH = 0;
+        prevSlideKey = '';
+        transStartMs = -1;
+        waitingForNextReady = false;
+      } else if (customMediaNow) {
+        const nextSlideKey = `${customMediaNow.kind}:${customMediaNow.src}:${stageMediaIdxNow}`;
+        if (nextSlideKey !== prevSlideKey) {
+          if (prevSlideKey !== '' && lastCustomSnapW > 0 && lastCustomSnapH > 0) {
+            promoteSnapToTransPrev();
+            waitingForNextReady = true;
+            transStartMs = -1;
+          }
+          prevSlideKey = nextSlideKey;
+        }
       }
+
+      let customSlideNextSrc: CanvasImageSource | null = null;
+      let customSlideNextW = 0;
+      let customSlideNextH = 0;
 
       if (isMainMediaTrackNow) {
         if (customApplies) {
@@ -572,15 +642,11 @@ export function VisualizerCanvas({
             }
           }
 
-          if (
-            !camPipNow &&
-            customMediaNow &&
-            customMediaNow.kind !== 'camera' &&
-            hasMultiQueue
-          ) {
-            if (overlaySrc && overlayW > 0 && overlayH > 0) {
-              saveCustomSnap(overlaySrc, overlayW, overlayH);
-            } else if (lastCustomSnapCanvas && lastCustomSnapW > 0 && lastCustomSnapH > 0) {
+          if (!camPipNow && trackSlideTransition) {
+            customSlideNextSrc = overlaySrc;
+            customSlideNextW = overlayW;
+            customSlideNextH = overlayH;
+            if (!overlaySrc && lastCustomSnapCanvas && lastCustomSnapW > 0 && lastCustomSnapH > 0) {
               overlaySrc = lastCustomSnapCanvas;
               overlayW = lastCustomSnapW;
               overlayH = lastCustomSnapH;
@@ -613,10 +679,11 @@ export function VisualizerCanvas({
           }
         }
 
-        if (customMediaNow.kind !== 'camera' && hasMultiQueue) {
-          if (customSrc && customW > 0 && customH > 0) {
-            saveCustomSnap(customSrc, customW, customH);
-          } else if (lastCustomSnapCanvas && lastCustomSnapW > 0 && lastCustomSnapH > 0) {
+        if (trackSlideTransition) {
+          customSlideNextSrc = customSrc;
+          customSlideNextW = customW;
+          customSlideNextH = customH;
+          if (!customSrc && lastCustomSnapCanvas && lastCustomSnapW > 0 && lastCustomSnapH > 0) {
             customSrc = lastCustomSnapCanvas;
             customW = lastCustomSnapW;
             customH = lastCustomSnapH;
@@ -668,6 +735,62 @@ export function VisualizerCanvas({
         }
       }
 
+      let activeSlideTransition: MediaTransitionState | null = null;
+      if (trackSlideTransition) {
+        const nextReady = Boolean(
+          customSlideNextSrc && customSlideNextW > 0 && customSlideNextH > 0
+        );
+        if (waitingForNextReady && nextReady) {
+          waitingForNextReady = false;
+          transStartMs = nowMs;
+        }
+        const transDurMs =
+          getStageMediaTransitionDurationSec(stageMediaIntervalSecNow) * 1000;
+        if (waitingForNextReady && transPrevCanvas && transPrevW > 0 && transPrevH > 0) {
+          activeSlideTransition = {
+            prevSource: transPrevCanvas,
+            prevWidth: transPrevW,
+            prevHeight: transPrevH,
+            progress: 0,
+            transition: stageMediaTransitionNow,
+          };
+        } else if (
+          transStartMs >= 0 &&
+          transPrevCanvas &&
+          transPrevW > 0 &&
+          transPrevH > 0
+        ) {
+          const elapsed = nowMs - transStartMs;
+          const progress = Math.max(0, Math.min(1, elapsed / Math.max(120, transDurMs)));
+          if (progress >= 1) {
+            transStartMs = -1;
+            activeSlideTransition = null;
+          } else {
+            activeSlideTransition = {
+              prevSource: transPrevCanvas,
+              prevWidth: transPrevW,
+              prevHeight: transPrevH,
+              progress,
+              transition: stageMediaTransitionNow,
+            };
+          }
+        }
+        if (nextReady && !activeSlideTransition && customSlideNextSrc) {
+          saveCustomSnap(customSlideNextSrc, customSlideNextW, customSlideNextH);
+        }
+      }
+
+      const customTargetIsBackdrop =
+        !isMainMediaTrackNow &&
+        Boolean(customMediaNow) &&
+        (camPipNow || customMediaNow?.displayMode === 'backdrop');
+      const mediaTransition =
+        trackSlideTransition && !customTargetIsBackdrop && !camPipNow
+          ? activeSlideTransition
+          : null;
+      const backdropTransition =
+        trackSlideTransition && customTargetIsBackdrop ? activeSlideTransition : null;
+
       const isEditingStudioFrame =
         Boolean(activeFrame?.editMode) || gestureRef.current.pointerId !== null;
       const frameApplies = isMainMediaTrackNow
@@ -712,11 +835,13 @@ export function VisualizerCanvas({
         mediaSource,
         mediaWidth,
         mediaHeight,
+        mediaTransition,
         coverCaptionTitle: showCoverCaptionNow ? captionTitleNow : null,
         coverCaptionArtist: showCoverCaptionNow ? captionArtistNow : null,
         backdropSource,
         backdropWidth,
         backdropHeight,
+        backdropTransition,
         backdropOverlay: isMainMediaTrackNow
           ? 'clean'
           : backdropApplies
