@@ -7522,14 +7522,17 @@ export default function App() {
         />
       )}
 
-      {/* TOP-RIGHT SEMI-TRANSPARENT PRESET BUTTON (VISIBLE IN PLAYBACK & RECORD-ARMED MODES) */}
+      {/* TOP-RIGHT SEMI-TRANSPARENT PRESET BUTTON (HIDES WITH UI IN ZEN/FULLSCREEN MODE) */}
       {!isRecording && !offlineExportState && (
         <button
           type="button"
           data-no-zen-toggle="true"
+          aria-hidden={!uiVisible}
+          tabIndex={uiVisible ? 0 : -1}
           title={presetT.buttonTitle}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
+            if (!uiVisible) return;
             e.stopPropagation();
             const currentOrb =
               orbPreset ?? orbConfigSnapshotRef.current ?? buildFallbackOrbPresetConfig();
@@ -7569,7 +7572,9 @@ export default function App() {
             setIsScenePresetsOpen(true);
             trackEvent('modal_open', { modal: 'scene_presets' });
           }}
-          className={`fixed right-3 sm:right-5 z-30 min-h-[38px] px-3 py-1.5 rounded-xl bg-black/35 hover:bg-black/55 backdrop-blur-md border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shadow-lg shadow-black/40 transition-all duration-200 cursor-pointer ${
+          className={`fixed right-3 sm:right-5 z-30 min-h-[38px] px-3 py-1.5 rounded-xl bg-black/35 hover:bg-black/55 backdrop-blur-md border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shadow-lg shadow-black/40 transition-all duration-300 ${
+            uiVisible ? 'opacity-100 cursor-pointer' : 'opacity-0 pointer-events-none'
+          } ${
             activeScenePresetId
               ? 'border-purple-400/50 text-purple-100'
               : 'border-white/15 text-white/90 hover:text-white'
@@ -7578,9 +7583,7 @@ export default function App() {
               ? uiVisible
                 ? 'top-[120px] md:top-[74px]'
                 : 'top-[62px] md:top-3'
-              : uiVisible
-              ? 'top-[max(4.65rem,calc(env(safe-area-inset-top)+4.1rem))]'
-              : 'top-[max(0.75rem,env(safe-area-inset-top))]'
+              : 'top-[max(4.65rem,calc(env(safe-area-inset-top)+4.1rem))]'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 text-purple-300 shrink-0" />
@@ -7599,7 +7602,7 @@ export default function App() {
               : 'top-[108px] md:top-[62px]'
             : uiVisible
             ? 'top-[122px]'
-            : 'top-14'
+            : 'top-4'
         }`}
       >
         {toasts.map((t) => (
