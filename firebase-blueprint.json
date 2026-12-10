@@ -174,6 +174,124 @@
         }
       },
       "required": ["trackId", "playerPlays", "createdAt", "updatedAt"]
+    },
+    "ScenePreset": {
+      "title": "ScenePreset",
+      "description": "Saved visual composition preset (visualizer mode, palette, DNA, floating orbs structure, and studio frame style) synced to user account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the preset owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "User-assigned display name for the preset.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "vizMode": {
+          "type": "integer",
+          "description": "Selected primary visualizer mode ID (0-29)."
+        },
+        "paletteIndex": {
+          "type": "integer",
+          "description": "Selected color palette index (0-7)."
+        },
+        "mixEnabled": {
+          "type": "boolean",
+          "description": "Whether multi-layer background mixing is enabled."
+        },
+        "isCarouselMode": {
+          "type": "boolean",
+          "description": "Whether visualizer carousel mode is enabled."
+        },
+        "carouselIntervalSec": {
+          "type": "integer",
+          "description": "Carousel interval in seconds."
+        },
+        "autoVisualPerTrack": {
+          "type": "boolean",
+          "description": "Whether visual style auto-randomizes on track switch."
+        },
+        "showOrbs": {
+          "type": "boolean",
+          "description": "Whether floating track orbs are enabled in Zen mode."
+        },
+        "showOrbCaptions": {
+          "type": "boolean",
+          "description": "Whether track titles are rendered around orbs."
+        },
+        "coverFrameMotion": {
+          "type": "string",
+          "description": "Studio frame motion mode.",
+          "enum": ["static", "floating"]
+        },
+        "coverRotationTarget": {
+          "type": "string",
+          "description": "Studio frame rotation target.",
+          "enum": ["none", "frame-only", "both", "media-only"]
+        },
+        "showCoverCaption": {
+          "type": "boolean",
+          "description": "Whether cover caption is enabled."
+        },
+        "visualDna": {
+          "type": "object",
+          "description": "Exact procedural VisualDNA parameters (seed, hueShift, dynamics, density, glow, direction, mixLayers)."
+        },
+        "orbPreset": {
+          "type": "object",
+          "description": "Saved sphere structure, shapes, FX shaders, glow colors, and radar hues."
+        },
+        "studioFrame": {
+          "type": "object",
+          "description": "Studio frame shape, FX mode, scale, and rotation."
+        },
+        "previewDataUrl": {
+          "type": "string",
+          "description": "Compact WebP/JPEG/PNG base64 data URL thumbnail preview of the saved scene.",
+          "maxLength": 36000,
+          "pattern": "^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$"
+        },
+        "addedAt": {
+          "type": "number",
+          "description": "Client epoch milliseconds ordering timestamp."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "vizMode",
+        "paletteIndex",
+        "mixEnabled",
+        "isCarouselMode",
+        "carouselIntervalSec",
+        "autoVisualPerTrack",
+        "showOrbs",
+        "showOrbCaptions",
+        "coverFrameMotion",
+        "coverRotationTarget",
+        "showCoverCaption",
+        "visualDna",
+        "orbPreset",
+        "studioFrame",
+        "addedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -192,6 +310,10 @@
     "/users/{userId}/folderBookmarks/{folderId}": {
       "schema": { "$ref": "#/entities/FolderBookmarkItem" },
       "description": "Lightweight metadata bookmarks of user local folders."
+    },
+    "/users/{userId}/scenePresets/{presetId}": {
+      "schema": { "$ref": "#/entities/ScenePreset" },
+      "description": "User-saved visual scene composition presets (background, colors, DNA, spheres, studio frame)."
     },
     "/trackStats/{trackId}": {
       "schema": { "$ref": "#/entities/TrackPlayStat" },

@@ -17,10 +17,11 @@ import {
   RecordQualityPreset,
   StageMediaItem,
   StageMediaTransition,
+  StudioFramePresetConfig,
   VisualDNA,
 } from '../types/audio';
 import { MediaTransitionState } from '../utils/stageTransitionRenderer';
-import { createOrbFxState } from '../utils/orbEffectsRenderer';
+import { createOrbFxState, OrbFxMode, OrbShape } from '../utils/orbEffectsRenderer';
 import {
   createInitialStudioFrame,
   getStudioShapeRadii,
@@ -28,6 +29,8 @@ import {
   LiveOrbSnapshot,
   pickNextStudioFxMode,
   pickNextStudioShape,
+  STUDIO_FX_MODES,
+  STUDIO_SHAPES,
   StudioFrameState,
   StudioHitTarget,
 } from '../utils/studioFrameRenderer';
@@ -71,8 +74,34 @@ interface VisualizerCanvasProps {
   isRecording?: boolean;
   layeredBg?: boolean;
   liveOrbsSnapshotRef?: MutableRefObject<LiveOrbSnapshot[]>;
+  studioPreset?: StudioFramePresetConfig | null;
+  studioPresetApplyTick?: number;
   onRandomizeStyle?: () => void;
   onStudioToast?: (msg: string) => void;
+}
+
+function applyStudioPresetToFrame(
+  frame: StudioFrameState,
+  preset: StudioFramePresetConfig
+): void {
+  frame.shape = (STUDIO_SHAPES as readonly string[]).includes(preset.shape)
+    ? (preset.shape as OrbShape)
+    : 'circle';
+  frame.fxMode = (STUDIO_FX_MODES as readonly string[]).includes(preset.fxMode)
+    ? (preset.fxMode as OrbFxMode)
+    : 'neon_halos';
+  frame.scaleX =
+    typeof preset.scaleX === 'number' && Number.isFinite(preset.scaleX)
+      ? Math.max(0.2, Math.min(3.0, preset.scaleX))
+      : 1;
+  frame.scaleY =
+    typeof preset.scaleY === 'number' && Number.isFinite(preset.scaleY)
+      ? Math.max(0.2, Math.min(3.0, preset.scaleY))
+      : 1;
+  frame.rotation =
+    typeof preset.rotation === 'number' && Number.isFinite(preset.rotation)
+      ? Math.max(-100, Math.min(100, preset.rotation))
+      : 0;
 }
 
 export function VisualizerCanvas({
@@ -109,12 +138,15 @@ export function VisualizerCanvas({
   isRecording = false,
   layeredBg = false,
   liveOrbsSnapshotRef,
+  studioPreset = null,
+  studioPresetApplyTick = 0,
   onRandomizeStyle,
   onStudioToast,
 }: VisualizerCanvasProps) {
   const { lang } = useI18n();
   const internalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const studioFrameRef = useRef<StudioFrameState | null>(null);
+  const pendingStudioPresetRef = useRef<StudioFramePresetConfig | null>(studioPreset);
   const prevStudioActiveRef = useRef(false);
   const coverCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const logicalSizeRef = useRef<{ w: number; h: number }>({
@@ -229,6 +261,16 @@ export function VisualizerCanvas({
   };
 
   useEffect(() => {
+    pendingStudioPresetRef.current = studioPreset ?? null;
+    if (studioPreset && studioFrameRef.current) {
+      applyStudioPresetToFrame(studioFrameRef.current, studioPreset);
+      if (externalStudioFrameRef) {
+        externalStudioFrameRef.current = studioFrameRef.current;
+      }
+    }
+  }, [externalStudioFrameRef, studioPreset, studioPresetApplyTick]);
+
+  useEffect(() => {
     if (studioActive && !prevStudioActiveRef.current) {
       const dims = stateRef.current.isRecordArmed
         ? getRecordingDimensions(stateRef.current.recordAspect, stateRef.current.recordQuality)
@@ -236,6 +278,9 @@ export function VisualizerCanvas({
       const initW = dims ? dims.logicalWidth : window.innerWidth || 800;
       const initH = dims ? dims.logicalHeight : window.innerHeight || 600;
       const nextFrame = createInitialStudioFrame(initW, initH);
+      if (pendingStudioPresetRef.current) {
+        applyStudioPresetToFrame(nextFrame, pendingStudioPresetRef.current);
+      }
       studioFrameRef.current = nextFrame;
       if (externalStudioFrameRef) {
         externalStudioFrameRef.current = nextFrame;
@@ -527,6 +572,9 @@ export function VisualizerCanvas({
 
       if ((inStudio || armedNow || recordingNow || wantsOrbOnlyBackdrop) && !studioFrameRef.current) {
         const nextFrame = createInitialStudioFrame(width, height);
+        if (pendingStudioPresetRef.current) {
+          applyStudioPresetToFrame(nextFrame, pendingStudioPresetRef.current);
+        }
         studioFrameRef.current = nextFrame;
         if (externalStudioFrameRef) {
           externalStudioFrameRef.current = nextFrame;

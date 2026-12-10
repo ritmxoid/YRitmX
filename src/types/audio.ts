@@ -112,3 +112,52 @@ export interface VisualDNA {
   direction: 1 | -1;
   mixLayers: number[];
 }
+
+export type OrbPresetEffect = 'pulse' | 'shimmer' | 'sparkle' | 'neon' | 'aurora';
+
+export interface OrbPresetItemSpec {
+  shape: string;
+  fxMode: string;
+  effect: OrbPresetEffect;
+  glowRgb: string;
+  sizeOffset: number;
+  radarHueA: number;
+  radarHueB: number;
+  radarHueC: number;
+}
+
+export interface OrbPresetConfig {
+  totalOrbs: number;
+  active: OrbPresetItemSpec;
+  companions: OrbPresetItemSpec[];
+}
+
+export interface StudioFramePresetConfig {
+  shape: string;
+  fxMode: string;
+  scaleX: number;
+  scaleY: number;
+  rotation: number;
+}
+
+export interface ScenePreset {
+  id: string;
+  name: string;
+  vizMode: number;
+  paletteIndex: number;
+  mixEnabled: boolean;
+  isCarouselMode: boolean;
+  carouselIntervalSec: number;
+  autoVisualPerTrack: boolean;
+  showOrbs: boolean;
+  showOrbCaptions: boolean;
+  coverFrameMotion: FrameMotionMode;
+  coverRotationTarget: FrameRotationTarget;
+  showCoverCaption: boolean;
+  visualDna: VisualDNA;
+  orbPreset: OrbPresetConfig;
+  studioFrame: StudioFramePresetConfig;
+  previewDataUrl?: string;
+  addedAt: number;
+}
+

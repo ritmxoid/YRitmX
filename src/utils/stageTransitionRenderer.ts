@@ -122,7 +122,7 @@ export function drawMediaCoverWithTransition(
   const destH = ry * 2;
   if (destW <= 0 || destH <= 0) return;
 
-  const effect: StageMediaTransition = prefersReducedMotion ? 'dissolve' : transition;
+  const effect: StageMediaTransition = transition;
   const baseAlpha = ctx.globalAlpha;
   const ease = 0.5 - 0.5 * Math.cos(Math.PI * t);
   const easeOut = 1 - Math.pow(1 - t, 3);
@@ -153,16 +153,16 @@ export function drawMediaCoverWithTransition(
     ctx.rect(-rx, -ry, destW, destH);
     ctx.clip();
 
-    // Outgoing slide glides out slightly receding
+    // Outgoing slide pushes cleanly off-screen
     ctx.save();
-    ctx.translate(dir * shift * 0.85, 0);
-    const prevScale = 1 - 0.045 * ease;
+    ctx.translate(dir * shift, 0);
+    const prevScale = 1 - 0.03 * ease;
     ctx.scale(prevScale, prevScale);
-    ctx.globalAlpha = baseAlpha * (1 - 0.35 * ease);
+    ctx.globalAlpha = baseAlpha * (1 - 0.25 * ease);
     drawMediaCover(ctx, prevSource, prevWidth, prevHeight, rx, ry);
     ctx.restore();
 
-    // Incoming slide glides cleanly in
+    // Incoming slide glides cleanly in edge-to-edge
     ctx.save();
     ctx.translate(-dir * destW + dir * shift, 0);
     ctx.globalAlpha = baseAlpha;
@@ -171,9 +171,9 @@ export function drawMediaCoverWithTransition(
 
     // Soft luminous seam along wipe boundary
     const seamX = -dir * rx + dir * shift;
-    const seamAlpha = Math.sin(Math.PI * t) * 0.28 * baseAlpha;
+    const seamAlpha = Math.sin(Math.PI * t) * 0.38 * baseAlpha;
     if (seamAlpha > 0.01) {
-      const seamHalf = Math.max(8, Math.min(26, destW * 0.04));
+      const seamHalf = Math.max(10, Math.min(30, destW * 0.045));
       const seamGrad = ctx.createLinearGradient(seamX - seamHalf, 0, seamX + seamHalf, 0);
       seamGrad.addColorStop(0, 'rgba(255,255,255,0)');
       seamGrad.addColorStop(0.5, `rgba(255,255,255,${seamAlpha.toFixed(3)})`);
@@ -187,33 +187,34 @@ export function drawMediaCoverWithTransition(
   }
 
   if (effect === 'zoom-center') {
+    const inScale = 0.08 + 0.92 * easeOut;
+
     ctx.save();
     ctx.beginPath();
     ctx.rect(-rx, -ry, destW, destH);
     ctx.clip();
 
-    // Outgoing frame gently expands forward and softens
+    // Outgoing frame expands outward and dims smoothly behind incoming frame
     ctx.save();
-    const outScale = 1 + 0.08 * ease;
+    const outScale = 1 + 0.12 * ease;
     ctx.scale(outScale, outScale);
-    ctx.globalAlpha = baseAlpha * (1 - 0.45 * ease);
+    ctx.globalAlpha = baseAlpha * (1 - 0.55 * ease);
     drawMediaCover(ctx, prevSource, prevWidth, prevHeight, rx, ry);
     ctx.restore();
 
-    // Incoming frame emerges smoothly from center point
+    // Incoming frame emerges crisply from exact center
     ctx.save();
-    const inScale = 0.06 + 0.94 * easeOut;
     ctx.scale(inScale, inScale);
-    ctx.globalAlpha = baseAlpha * Math.min(1, ease * 1.4);
+    ctx.globalAlpha = baseAlpha * Math.min(1, t * 5);
     drawMediaCover(ctx, nextSource, nextW, nextH, rx, ry);
     ctx.restore();
 
-    // Soft glowing center pulse ring on expansion
-    const ringAlpha = Math.sin(Math.PI * t) * 0.22 * baseAlpha;
+    // Crisp luminous expansion border on the incoming frame
+    const ringAlpha = Math.sin(Math.PI * t) * 0.32 * baseAlpha;
     if (ringAlpha > 0.01) {
       ctx.strokeStyle = `rgba(255,255,255,${ringAlpha.toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.5, Math.min(destW, destH) * 0.01);
-      ctx.strokeRect(-rx * (0.06 + 0.94 * easeOut), -ry * (0.06 + 0.94 * easeOut), destW * (0.06 + 0.94 * easeOut), destH * (0.06 + 0.94 * easeOut));
+      ctx.lineWidth = Math.max(2, Math.min(destW, destH) * 0.014);
+      ctx.strokeRect(-rx * inScale, -ry * inScale, destW * inScale, destH * inScale);
     }
 
     ctx.restore();
@@ -229,13 +230,30 @@ export function drawMediaCoverWithTransition(
     ctx.rect(-rx, -ry, destW, destH);
     ctx.clip();
 
-    // Incoming scene settles smoothly behind opening curtain panels
+    // Incoming scene settles smoothly behind opening curtain halves
     ctx.save();
-    const backScale = 1.05 - 0.05 * ease;
+    const backScale = 1.06 - 0.06 * ease;
     ctx.scale(backScale, backScale);
     ctx.globalAlpha = baseAlpha;
     drawMediaCover(ctx, nextSource, nextW, nextH, rx, ry);
     ctx.restore();
+
+    // Subtle shutter depth shadow just inside the parting curtain gap
+    const shadowAlpha = Math.sin(Math.PI * t) * 0.34 * baseAlpha;
+    if (shadowAlpha > 0.01 && openDx > 1) {
+      const shW = Math.min(openDx, Math.max(12, destW * 0.06));
+      const leftSh = ctx.createLinearGradient(-openDx, 0, -openDx + shW, 0);
+      leftSh.addColorStop(0, `rgba(0,0,0,${shadowAlpha.toFixed(3)})`);
+      leftSh.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = leftSh;
+      ctx.fillRect(-openDx, -ry, shW, destH);
+
+      const rightSh = ctx.createLinearGradient(openDx, 0, openDx - shW, 0);
+      rightSh.addColorStop(0, `rgba(0,0,0,${shadowAlpha.toFixed(3)})`);
+      rightSh.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rightSh;
+      ctx.fillRect(openDx - shW, -ry, shW, destH);
+    }
 
     if (panelW > 0.5) {
       // Left curtain panel
@@ -258,9 +276,9 @@ export function drawMediaCoverWithTransition(
     }
 
     // Dual curtain split shimmer lines
-    const edgeAlpha = Math.sin(Math.PI * t) * 0.34 * baseAlpha;
+    const edgeAlpha = Math.sin(Math.PI * t) * 0.42 * baseAlpha;
     if (edgeAlpha > 0.01) {
-      const glowW = Math.max(6, Math.min(18, destW * 0.025));
+      const glowW = Math.max(7, Math.min(20, destW * 0.028));
       for (const seamX of [-openDx, openDx]) {
         const edgeGrad = ctx.createLinearGradient(seamX - glowW, 0, seamX + glowW, 0);
         edgeGrad.addColorStop(0, 'rgba(255,255,255,0)');
@@ -275,7 +293,7 @@ export function drawMediaCoverWithTransition(
     return;
   }
 
-  // 'dots' (Disassemble into dots & reassemble into next frame)
+  // 'dots' (Disassemble into floating circular dots & reassemble into next frame)
   if (typeof document === 'undefined' || !scratch) {
     ctx.save();
     drawMediaCover(ctx, prevSource, prevWidth, prevHeight, rx, ry);
@@ -319,22 +337,23 @@ export function drawMediaCoverWithTransition(
   const prevBuf = scratch.prevCanvas;
   const nextBuf = scratch.nextCanvas;
   const aspect = Math.max(0.3, Math.min(3.5, destW / destH));
-  const targetDots = 144;
-  const cols = Math.max(8, Math.min(16, Math.round(Math.sqrt(targetDots * aspect))));
-  const rows = Math.max(8, Math.min(16, Math.round(targetDots / cols)));
+  const targetDots = 160;
+  const cols = Math.max(8, Math.min(18, Math.round(Math.sqrt(targetDots * aspect))));
+  const rows = Math.max(8, Math.min(18, Math.round(targetDots / cols)));
   const cellW = destW / cols;
   const cellH = destH / rows;
   const srcCellW = bufW / cols;
   const srcCellH = bufH / rows;
-  const dotBaseR = Math.hypot(cellW, cellH) * 0.56;
+  const restDotR = Math.hypot(cellW, cellH) * 0.52;
+  const flightDotR = Math.min(cellW, cellH) * 0.44;
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(-rx, -ry, destW, destH);
   ctx.clip();
 
-  // Gentle foundation cross-fade at start and finish so edges never flash empty
-  const prevBaseAlpha = baseAlpha * (1 - smoothstep(0.06, 0.34, t));
+  // Rapidly dissolve solid background seam at start & seal crisply at end so dot scatter stands out
+  const prevBaseAlpha = baseAlpha * (1 - smoothstep(0.0, 0.14, t));
   if (prevBaseAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = prevBaseAlpha;
@@ -342,7 +361,7 @@ export function drawMediaCoverWithTransition(
     ctx.restore();
   }
 
-  const nextBaseAlpha = baseAlpha * smoothstep(0.68, 0.96, t);
+  const nextBaseAlpha = baseAlpha * smoothstep(0.84, 1.0, t);
   if (nextBaseAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = nextBaseAlpha;
@@ -355,26 +374,29 @@ export function drawMediaCoverWithTransition(
       const h1 = fract(Math.sin(c * 12.9898 + r * 78.233) * 43758.5453);
       const h2 = fract(Math.sin((c + 19) * 39.346 + (r + 7) * 11.135) * 24634.6345);
       const diag = (c / Math.max(1, cols - 1) + r / Math.max(1, rows - 1)) * 0.5;
-      const stagger = diag * 0.45 + h1 * 0.55;
+      const stagger = diag * 0.42 + h1 * 0.58;
 
       const cx = -rx + (c + 0.5) * cellW;
       const cy = -ry + (r + 0.5) * cellH;
       const sx = c * srcCellW;
       const sy = r * srcCellH;
 
-      // Disassemble outgoing dots
-      const pOut = clamp01((t - stagger * 0.24) / 0.52);
+      // Disassemble outgoing dots outward with clear separation
+      const pOut = clamp01((t - stagger * 0.22) / 0.48);
       if (pOut < 0.98) {
         const eo = pOut * pOut;
+        const scatterOut = smoothstep(0.0, 0.25, pOut);
         const ox =
-          (h1 - 0.5) * cellW * 3.8 * eo + Math.cos(h2 * Math.PI * 2) * cellW * 1.4 * eo;
+          ((h1 - 0.5) * cellW * 4.6 + Math.cos(h2 * Math.PI * 2) * cellW * 1.6) * eo;
         const oy =
-          (h2 - 0.5) * cellH * 3.8 * eo +
-          Math.sin(h1 * Math.PI * 2) * cellH * 1.4 * eo -
-          cellH * 0.7 * eo;
-        const rOut = dotBaseR * (1 - 0.88 * eo);
-        const alphaOut = baseAlpha * (1 - eo);
-        if (alphaOut > 0.02 && rOut > 0.6) {
+          ((h2 - 0.5) * cellH * 4.6 +
+            Math.sin(h1 * Math.PI * 2) * cellH * 1.6 -
+            cellH * 0.9) *
+          eo;
+        const rOut =
+          (restDotR * (1 - scatterOut) + flightDotR * scatterOut) * (1 - 0.78 * eo);
+        const alphaOut = baseAlpha * (1 - eo * 0.95);
+        if (alphaOut > 0.02 && rOut > 0.8) {
           const dx = cx + ox;
           const dy = cy + oy;
           ctx.save();
@@ -397,20 +419,23 @@ export function drawMediaCoverWithTransition(
         }
       }
 
-      // Assemble incoming dots
-      const pIn = clamp01((t - 0.24 - stagger * 0.24) / 0.52);
+      // Assemble incoming dots back into exact grid cells
+      const pIn = clamp01((t - 0.26 - stagger * 0.22) / 0.48);
       if (pIn > 0.02) {
         const ei = 1 - Math.pow(1 - pIn, 3);
         const rem = 1 - ei;
+        const lockIn = smoothstep(0.74, 1.0, pIn);
         const ix =
-          (h2 - 0.5) * cellW * 4.0 * rem + Math.sin(h1 * Math.PI * 2) * cellW * 1.3 * rem;
+          ((h2 - 0.5) * cellW * 4.6 + Math.sin(h1 * Math.PI * 2) * cellW * 1.5) * rem;
         const iy =
-          (h1 - 0.5) * cellH * 4.0 * rem +
-          Math.cos(h2 * Math.PI * 2) * cellH * 1.3 * rem +
-          cellH * 0.7 * rem;
-        const rIn = dotBaseR * (0.14 + 0.86 * ei);
-        const alphaIn = baseAlpha * Math.min(1, pIn * 1.55);
-        if (alphaIn > 0.02 && rIn > 0.6) {
+          ((h1 - 0.5) * cellH * 4.6 +
+            Math.cos(h2 * Math.PI * 2) * cellH * 1.5 +
+            cellH * 0.9) *
+          rem;
+        const rIn =
+          (flightDotR * (1 - lockIn) + restDotR * lockIn) * (0.22 + 0.78 * ei);
+        const alphaIn = baseAlpha * Math.min(1, pIn * 1.75);
+        if (alphaIn > 0.02 && rIn > 0.8) {
           const dx = cx + ix;
           const dy = cy + iy;
           ctx.save();

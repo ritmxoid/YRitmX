@@ -42,6 +42,7 @@ import {
 } from './components/MobileModals';
 import { PlaylistItems } from './components/PlaylistItems';
 import { PlaylistSortControls } from './components/PlaylistSortControls';
+import { ScenePresetsModal } from './components/ScenePresetsModal';
 import { SourcesModal } from './components/SourcesModal';
 import { StageMediaModal } from './components/StageMediaModal';
 import { StudioRecordBar } from './components/StudioRecordBar';
@@ -72,6 +73,9 @@ import {
   FrameMotionMode,
   FrameRotationTarget,
   MediaKind,
+  OrbPresetConfig,
+  OrbPresetEffect,
+  OrbPresetItemSpec,
   PlaylistSortField,
   PlaylistSortMode,
   RecordAspectRatio,
@@ -79,11 +83,13 @@ import {
   RecordRenderMode,
   SavedFolderEntry,
   SavedUrlEntry,
+  ScenePreset,
   SourceTab,
   StageBgAudio,
   StageMediaDisplayMode,
   StageMediaItem,
   StageMediaTransition,
+  StudioFramePresetConfig,
   ToastMessage,
   Track,
   VisualDNA,
@@ -91,17 +97,21 @@ import {
 import { useI18n } from './i18n/I18nContext';
 import { getCloudMessages } from './i18n/cloudMessages';
 import { getHelpMessages } from './i18n/helpMessages';
+import { getPresetMessages } from './i18n/presetMessages';
 import { getStudioMessages } from './i18n/studioMessages';
 import { trackEvent } from './utils/analytics';
 import {
   CloudUserInfo,
+  deleteCloudScenePreset,
   deleteCloudSourceItem,
   fetchCloudMediaSources,
+  fetchCloudScenePresets,
   fetchTrackPlayerPlays,
   incrementTrackPlayerPlay,
   isValidTrackStatId,
   registerWithEmailCloud,
   saveCloudMediaSources,
+  saveCloudScenePreset,
   sendPasswordResetCloud,
   signInWithEmailCloud,
   signInWithGoogleCloud,
@@ -109,8 +119,10 @@ import {
   subscribeCloudAuth,
   toAudiusDocId,
   toFolderDocId,
+  toScenePresetDocId,
   toUrlDocId,
 } from './utils/firebaseCloud';
+import { captureStageThumbnailDataUrl } from './utils/scenePresetThumbnail';
 import {
   exportStudioVideoOffline,
   isExportAbortError,
@@ -119,6 +131,7 @@ import {
   resolveOfflineVideoCapability,
   safeFixMp4,
 } from './utils/offlineVideoExporter';
+import { pickCompanionOrbStyle, pickTrackOrbStyle } from './utils/orbEffectsRenderer';
 import { LiveOrbSnapshot, StudioFrameState } from './utils/studioFrameRenderer';
 import {
   DEFAULT_AUDIUS_HANDLE,
@@ -168,7 +181,7 @@ const STORAGE_DEFAULT_FM_SEEDED_KEY = 'yritmx_default_fm_v3';
 const STORAGE_CAPTIONS_KEY = 'yritmx_orb_captions';
 const STORAGE_ORBS_KEY = 'yritmx_show_orbs';
 const STORAGE_INSTALL_PROMO_KEY = 'yritmx_install_promo_seen';
-const STORAGE_RECORD_RENDER_MODE_KEY = 'yritmx_record_render_mode';
+const STORAGE_RECORD_RENDER_MODE_KEY = 'yritmx_record_render_mode_v2';
 const STORAGE_CAROUSEL_MODE_KEY = 'yritmx_carousel_mode';
 const STORAGE_CAROUSEL_INTERVAL_KEY = 'yritmx_carousel_interval_sec';
 const STORAGE_STAGE_MEDIA_INTERVAL_KEY = 'yritmx_stage_media_interval_sec';
@@ -176,7 +189,55 @@ const STORAGE_STAGE_MEDIA_TRANSITION_KEY = 'yritmx_stage_media_transition';
 const STORAGE_MANUAL_AUDIUS_KEY = 'yritmx_manual_audius';
 const STORAGE_DEFAULT_AUDIUS_BOTH_SEEDED_KEY = 'yritmx_audius_both_v1';
 const STORAGE_DELETED_AUDIUS_DEFAULTS_KEY = 'yritmx_deleted_audius_defaults';
+const STORAGE_SCENE_PRESETS_KEY = 'yritmx_scene_presets_v1';
 const IMAGE_SLIDE_DURATION_SEC = 5;
+
+const PRESET_ORB_EFFECTS: OrbPresetEffect[] = ['pulse', 'shimmer', 'sparkle', 'neon', 'aurora'];
+const PRESET_ORB_GLOW_COLORS = [
+  '168, 85, 247',
+  '236, 72, 153',
+  '6, 182, 212',
+  '59, 130, 246',
+  '16, 185, 129',
+  '245, 158, 11',
+];
+
+function buildFallbackOrbPresetConfig(): OrbPresetConfig {
+  const trackStyle = pickTrackOrbStyle();
+  const makeHues = () => {
+    const hueA = Math.random() * 360;
+    const hueB = (hueA + 70 + Math.random() * 140) % 360;
+    const hueC = (hueB + 70 + Math.random() * 140) % 360;
+    return { radarHueA: hueA, radarHueB: hueB, radarHueC: hueC };
+  };
+  const companionCount = 2 + Math.floor(Math.random() * 3);
+  const shapedSlot = Math.floor(Math.random() * (1 + companionCount));
+  const active: OrbPresetItemSpec = {
+    shape: shapedSlot === 0 ? trackStyle.shape : 'circle',
+    fxMode: trackStyle.fxMode,
+    effect: PRESET_ORB_EFFECTS[Math.floor(Math.random() * PRESET_ORB_EFFECTS.length)],
+    glowRgb: PRESET_ORB_GLOW_COLORS[Math.floor(Math.random() * PRESET_ORB_GLOW_COLORS.length)],
+    sizeOffset: 0,
+    ...makeHues(),
+  };
+  const companions: OrbPresetItemSpec[] = Array.from({ length: companionCount }, (_, idx) => {
+    const compShape = shapedSlot === idx + 1 ? trackStyle.shape : 'circle';
+    const compStyle = pickCompanionOrbStyle(trackStyle.fxMode, compShape, idx);
+    return {
+      shape: compShape,
+      fxMode: compStyle.fxMode,
+      effect: PRESET_ORB_EFFECTS[(idx + Math.floor(Math.random() * PRESET_ORB_EFFECTS.length)) % PRESET_ORB_EFFECTS.length],
+      glowRgb: PRESET_ORB_GLOW_COLORS[(idx + 1) % PRESET_ORB_GLOW_COLORS.length],
+      sizeOffset: (idx % 3) * 10,
+      ...makeHues(),
+    };
+  });
+  return {
+    totalOrbs: 1 + companions.length,
+    active,
+    companions,
+  };
+}
 
 function shuffleTracksArray<T>(items: T[]): T[] {
   const copy = [...items];
@@ -425,9 +486,12 @@ export default function App() {
   const studioT = useMemo(() => getStudioMessages(lang), [lang]);
   const helpT = useMemo(() => getHelpMessages(lang), [lang]);
   const cloudT = useMemo(() => getCloudMessages(lang), [lang]);
+  const presetT = useMemo(() => getPresetMessages(lang), [lang]);
   const initialPrefsRef = useRef(loadPlayerPrefs());
   const initialSessionRef = useRef<SavedPlaybackSession | null>(loadPlaybackSession());
   const initialRestoreConsumedRef = useRef(false);
+  const initialStartupStartedOnlineRef = useRef(false);
+  const sourceLoadSeqRef = useRef(0);
 
   const masterCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -461,6 +525,7 @@ export default function App() {
   const recordedChunksRef = useRef<BlobPart[]>([]);
   const recordingStartPerfRef = useRef(0);
   const liveOrbsSnapshotRef = useRef<LiveOrbSnapshot[]>([]);
+  const orbConfigSnapshotRef = useRef<OrbPresetConfig | null>(null);
   const studioFrameStateRef = useRef<StudioFrameState | null>(null);
   const offlineAbortRef = useRef<AbortController | null>(null);
   const playHoldTimerRef = useRef(0);
@@ -552,9 +617,9 @@ export default function App() {
   const [recordRenderMode, setRecordRenderMode] = useState<RecordRenderMode>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_RECORD_RENDER_MODE_KEY);
-      return saved === 'offline' ? 'offline' : 'live';
+      return saved === 'live' ? 'live' : 'offline';
     } catch {
-      return 'live';
+      return 'offline';
     }
   });
   const [offlineExportState, setOfflineExportState] = useState<{
@@ -714,6 +779,24 @@ export default function App() {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
   const [isInstallPromoOpen, setIsInstallPromoOpen] = useState(false);
+  const [isScenePresetsOpen, setIsScenePresetsOpen] = useState(false);
+  const [sceneDraftPreviewUrl, setSceneDraftPreviewUrl] = useState<string | null>(null);
+  const [isSavingScenePreset, setIsSavingScenePreset] = useState(false);
+  const [activeScenePresetId, setActiveScenePresetId] = useState<string | null>(null);
+  const [orbPreset, setOrbPreset] = useState<OrbPresetConfig | null>(null);
+  const [studioPreset, setStudioPreset] = useState<StudioFramePresetConfig | null>(null);
+  const [studioPresetApplyTick, setStudioPresetApplyTick] = useState(0);
+  const [scenePresets, setScenePresets] = useState<ScenePreset[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_SCENE_PRESETS_KEY);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed) ? (parsed as ScenePreset[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const scenePresetsRef = useRef<ScenePreset[]>(scenePresets);
+  scenePresetsRef.current = scenePresets;
   const [customStageMedia, setCustomStageMedia] = useState<CustomStageMedia | null>(null);
   const [stageAudio, setStageAudio] = useState<StageBgAudio | null>(null);
   const [coverFrameMotion, setCoverFrameMotion] = useState<FrameMotionMode>('static');
@@ -757,6 +840,7 @@ export default function App() {
   const showCoverCaptionRef = useRef(false);
   const stageMediaQueueRef = useRef<StageMediaItem[]>([]);
   const stageMediaIndexRef = useRef(0);
+  const advanceStageMediaRef = useRef<(delta: number) => void>(() => {});
   const cameraOverlayActiveRef = useRef(false);
   const lastRotationTargetRef = useRef<Exclude<FrameRotationTarget, 'none'>>('both');
   const recordingStallCheckRef = useRef<{
@@ -996,6 +1080,29 @@ export default function App() {
             }
             void saveSavedFoldersMeta(nextFolders);
           }
+        }
+
+        try {
+          const cloudPresets = await fetchCloudScenePresets(uid);
+          if (cloudPresets.length > 0) {
+            const currentPresets = scenePresetsRef.current;
+            const currentIds = new Set(currentPresets.map((p) => p.id));
+            const cloudIds = new Set(cloudPresets.map((p) => p.id));
+            const newFromCloud = cloudPresets.filter((p) => !currentIds.has(p.id)).length;
+            const mergedPresets = [
+              ...cloudPresets,
+              ...currentPresets.filter((p) => !cloudIds.has(p.id)),
+            ].sort((a, b) => b.addedAt - a.addedAt);
+            addedCount += newFromCloud;
+            setScenePresets(mergedPresets);
+            try {
+              localStorage.setItem(STORAGE_SCENE_PRESETS_KEY, JSON.stringify(mergedPresets));
+            } catch {
+              // ignore
+            }
+          }
+        } catch {
+          // Non-fatal: keep local presets usable if scenePresets fetch fails
         }
 
         if (addedCount > 0) {
@@ -1305,6 +1412,10 @@ export default function App() {
   // Randomize primary mode, palette, mixed extra layers (1-2 additional backgrounds), and VisualDNA
   const randomizeVisual = useCallback(
     (overrideMix?: boolean) => {
+      setActiveScenePresetId(null);
+      setOrbPreset(null);
+      setStudioPreset(null);
+      orbConfigSnapshotRef.current = null;
       const useMix = overrideMix ?? mixEnabled;
       const nextMode = Math.floor(Math.random() * VIZ_MODES.length);
       setVizMode((prev) => {
@@ -1445,6 +1556,9 @@ export default function App() {
         localStorage.setItem(STORAGE_STAGE_MEDIA_TRANSITION_KEY, next);
       } catch {
         // ignore storage errors
+      }
+      if (stageMediaQueueRef.current.length > 1) {
+        advanceStageMediaRef.current(1);
       }
       const label =
         next === 'dissolve'
@@ -2329,11 +2443,17 @@ export default function App() {
         mediaEl.src = activeTrack.src;
       }
 
+      const isActivelyBuffering =
+        !mediaEl.error &&
+        !mediaEl.paused &&
+        mediaEl.networkState === HTMLMediaElement.NETWORK_LOADING;
+
       const needsReload =
-        Boolean(activeTrack.isRadio) ||
-        Boolean(mediaEl.error) ||
-        mediaEl.readyState === HTMLMediaElement.HAVE_NOTHING ||
-        mediaEl.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
+        !isActivelyBuffering &&
+        (Boolean(activeTrack.isRadio) ||
+          Boolean(mediaEl.error) ||
+          mediaEl.readyState === HTMLMediaElement.HAVE_NOTHING ||
+          mediaEl.networkState === HTMLMediaElement.NETWORK_NO_SOURCE);
 
       if (needsReload) {
         const resumePos =
@@ -2523,11 +2643,13 @@ export default function App() {
         restore?: RestoreOptions;
       }
     ) => {
+      const loadSeq = ++sourceLoadSeqRef.current;
       setIsLoadingTracks(true);
       setLoadError(null);
       pendingSeekRef.current = null;
       try {
         const { tracks: fetchedTracks, resolvedHandle } = await fetchAudiusProfileTracks(handle);
+        if (loadSeq !== sourceLoadSeqRef.current) return;
         revokeLocalObjectUrls();
 
         const shouldShuffleOnLaunch = Boolean(options?.isInitial);
@@ -2607,6 +2729,7 @@ export default function App() {
         let started = false;
         if (options?.autoPlay) {
           started = await startPlaybackSafe(!options.isInitial, targetTrack);
+          if (loadSeq !== sourceLoadSeqRef.current) return;
           if (started) {
             if (!options.isInitial) {
               showToast(t.audiusPlayingToast(resolvedHandle, tracks.length), 'success');
@@ -2632,6 +2755,7 @@ export default function App() {
           wasPlaying: started,
         });
       } catch (err) {
+        if (loadSeq !== sourceLoadSeqRef.current) return;
         const isBrowserOnline =
           typeof navigator === 'undefined' ? true : navigator.onLine;
         const fallbackStation = getDefaultFmStationsForLang(lang)[0];
@@ -2675,6 +2799,7 @@ export default function App() {
           loadTrackIntoMediaElements(radioTrack, 0);
           if (options?.autoPlay) {
             const started = await startPlaybackSafe(false, radioTrack);
+            if (loadSeq !== sourceLoadSeqRef.current) return;
             if (!started) {
               setAwaitingAutoplayUnlock(true);
             }
@@ -2688,7 +2813,9 @@ export default function App() {
           showToast(msg, 'error');
         }
       } finally {
-        setIsLoadingTracks(false);
+        if (loadSeq === sourceLoadSeqRef.current) {
+          setIsLoadingTracks(false);
+        }
       }
     },
     [
@@ -2712,6 +2839,7 @@ export default function App() {
       isInitial?: boolean;
       restore?: RestoreOptions;
     }) => {
+      const loadSeq = ++sourceLoadSeqRef.current;
       try {
         if (!options?.isInitial) {
           ensureAudioGraph();
@@ -2721,6 +2849,7 @@ export default function App() {
         pendingSeekRef.current = null;
 
         const demoTracks = await createDemoTracks();
+        if (loadSeq !== sourceLoadSeqRef.current) return;
         revokeLocalObjectUrls();
 
         const { index, seekTime } = resolveRestoreTarget(demoTracks, options?.restore);
@@ -2751,6 +2880,7 @@ export default function App() {
           loadTrackIntoMediaElements(targetTrack, seekTime);
           if (shouldPlay) {
             started = await startPlaybackSafe(!options?.isInitial, targetTrack);
+            if (loadSeq !== sourceLoadSeqRef.current) return;
             if (!started) {
               setAwaitingAutoplayUnlock(true);
             }
@@ -2772,9 +2902,12 @@ export default function App() {
           showToast(t.demoStartedToast, 'success');
         }
       } catch {
+        if (loadSeq !== sourceLoadSeqRef.current) return;
         showToast(t.demoFailedToast, 'error');
       } finally {
-        setIsLoadingTracks(false);
+        if (loadSeq === sourceLoadSeqRef.current) {
+          setIsLoadingTracks(false);
+        }
       }
     },
     [
@@ -2810,11 +2943,12 @@ export default function App() {
         return relA.localeCompare(relB, undefined, { numeric: true, sensitivity: 'base' });
       });
 
+      const loadSeq = ++sourceLoadSeqRef.current;
       setIsParsingFiles(true);
       pendingSeekRef.current = null;
+      const newObjectUrls: string[] = [];
       try {
         const parsedTracks: Track[] = [];
-        const newObjectUrls: string[] = [];
 
         for (let i = 0; i < sortedFiles.length; i++) {
           const file = sortedFiles[i];
@@ -2859,6 +2993,13 @@ export default function App() {
         }
         if (options?.persistFiles !== false) {
           await saveFolderFiles(folderId, sortedFiles);
+        }
+
+        if (loadSeq !== sourceLoadSeqRef.current) {
+          for (const url of newObjectUrls) {
+            URL.revokeObjectURL(url);
+          }
+          return;
         }
 
         objectUrlsRef.current.push(...newObjectUrls);
@@ -2926,6 +3067,7 @@ export default function App() {
           loadTrackIntoMediaElements(targetTrack, seekTime);
           if (shouldPlay) {
             started = await startPlaybackSafe(!options?.isInitial, targetTrack);
+            if (loadSeq !== sourceLoadSeqRef.current) return;
             if (!started) {
               setAwaitingAutoplayUnlock(true);
             }
@@ -2963,7 +3105,9 @@ export default function App() {
           }
         }
       } finally {
-        setIsParsingFiles(false);
+        if (loadSeq === sourceLoadSeqRef.current) {
+          setIsParsingFiles(false);
+        }
       }
     },
     [
@@ -3195,6 +3339,7 @@ export default function App() {
         restore?: RestoreOptions;
       }
     ) => {
+      const loadSeq = ++sourceLoadSeqRef.current;
       setIsLoadingUrl(true);
       setLoadError(null);
       pendingSeekRef.current = null;
@@ -3202,6 +3347,7 @@ export default function App() {
       try {
         const { tracks: rawTracks, label: rawLabel, normalizedUrl } =
           await loadTracksFromUrlSource(rawUrl);
+        if (loadSeq !== sourceLoadSeqRef.current) return;
         const matchedStation = findDefaultFmStationByUrl(normalizedUrl);
         const localizedStationName = matchedStation
           ? getFmStationLabel(matchedStation, lang)
@@ -3291,6 +3437,7 @@ export default function App() {
           loadTrackIntoMediaElements(targetTrack, seekTime);
           if (shouldPlay) {
             started = await startPlaybackSafe(!options?.isInitial, targetTrack);
+            if (loadSeq !== sourceLoadSeqRef.current) return;
             if (!started) {
               setAwaitingAutoplayUnlock(true);
             }
@@ -3319,6 +3466,7 @@ export default function App() {
           }
         }
       } catch (err) {
+        if (loadSeq !== sourceLoadSeqRef.current) return;
         if (options?.isInitial && typeof navigator !== 'undefined' && !navigator.onLine) {
           setLoadError(null);
         } else {
@@ -3327,9 +3475,11 @@ export default function App() {
           showToast(msg, 'error');
         }
       } finally {
-        setIsLoadingUrl(false);
-        if (options?.isInitial) {
-          setIsLoadingTracks(false);
+        if (loadSeq === sourceLoadSeqRef.current) {
+          setIsLoadingUrl(false);
+          if (options?.isInitial) {
+            setIsLoadingTracks(false);
+          }
         }
       }
     },
@@ -3498,9 +3648,11 @@ export default function App() {
       randomizeVisual();
     }
 
+    const loadSeq = ++sourceLoadSeqRef.current;
     syncRadioCarouselForTrack(radioTrack, { force: true });
     loadTrackIntoMediaElements(radioTrack, 0);
     const started = await startPlaybackSafe(true, radioTrack);
+    if (loadSeq !== sourceLoadSeqRef.current) return;
     if (!started) {
       setAwaitingAutoplayUnlock(true);
     }
@@ -3560,6 +3712,7 @@ export default function App() {
     const online = typeof navigator === 'undefined' ? true : navigator.onLine;
 
     if (session?.sourceType === 'demo') {
+      initialStartupStartedOnlineRef.current = true;
       setIsLoadingTracks(true);
       void handleTriggerDemo({
         isInitial: true,
@@ -3570,6 +3723,7 @@ export default function App() {
     }
 
     if (session?.sourceType === 'folder' && session.folderId) {
+      initialStartupStartedOnlineRef.current = true;
       const folderId = session.folderId;
       const folderName = session.folderName || t.localFilesLabel;
       setIsLoadingTracks(true);
@@ -3645,6 +3799,7 @@ export default function App() {
         setLoadError(null);
         return;
       }
+      initialStartupStartedOnlineRef.current = true;
       setIsLoadingTracks(true);
       void handleLoadUrlSource(session.url, {
         isInitial: true,
@@ -3660,6 +3815,7 @@ export default function App() {
       return;
     }
 
+    initialStartupStartedOnlineRef.current = true;
     const browserDefaultHandle = getDefaultAudiusHandleForBrowser();
     const useManualAudius = isManualAudiusSelection();
     const targetHandle =
@@ -3683,15 +3839,17 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Retry online restore when connection returns if initial startup happened offline
+  // Retry online restore ONLY if initial startup happened offline (never duplicate the mount restore)
   useEffect(() => {
     if (
       isOnline &&
       playlist.length === 0 &&
       !isLoadingTracks &&
       !pendingFolderRestore &&
-      !initialRestoreConsumedRef.current
+      !initialRestoreConsumedRef.current &&
+      !initialStartupStartedOnlineRef.current
     ) {
+      initialStartupStartedOnlineRef.current = true;
       const session = initialSessionRef.current;
       const restore: RestoreOptions | undefined = session
         ? {
@@ -5265,6 +5423,216 @@ export default function App() {
     }
   }, [cloudT, showToast]);
 
+  const handleSaveScenePreset = useCallback(
+    async (rawName: string): Promise<boolean> => {
+      const name = rawName.trim();
+      if (!name) {
+        showToast(presetT.enterNameToast, 'error');
+        return false;
+      }
+
+      const currentOrbPreset =
+        orbPreset ?? orbConfigSnapshotRef.current ?? buildFallbackOrbPresetConfig();
+      orbConfigSnapshotRef.current = currentOrbPreset;
+
+      const sf = studioFrameStateRef.current;
+      const currentStudioFrame: StudioFramePresetConfig = sf
+        ? {
+            shape: sf.shape,
+            fxMode: sf.fxMode,
+            scaleX: Number(sf.scaleX.toFixed(3)),
+            scaleY: Number(sf.scaleY.toFixed(3)),
+            rotation: Number(sf.rotation.toFixed(3)),
+          }
+        : studioPreset ?? {
+            shape: 'circle',
+            fxMode: 'neon_halos',
+            scaleX: 1,
+            scaleY: 1,
+            rotation: 0,
+          };
+
+      const capturedPreview =
+        sceneDraftPreviewUrl ??
+        captureStageThumbnailDataUrl({
+          sourceCanvas: masterCanvasRef.current,
+          liveOrbs: liveOrbsSnapshotRef.current,
+          orbPreset: currentOrbPreset,
+          viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 1280,
+          viewportHeight: typeof window !== 'undefined' ? window.innerHeight : 720,
+          fallback: {
+            vizMode,
+            paletteIndex,
+            mixEnabled,
+            visualDna,
+            orbPreset: currentOrbPreset,
+            studioFrame: currentStudioFrame,
+            showOrbs,
+          },
+        });
+
+      const activeCustom = customStageMediaRef.current;
+      const newPreset: ScenePreset = {
+        id: toScenePresetDocId(),
+        name,
+        vizMode,
+        paletteIndex,
+        mixEnabled,
+        isCarouselMode,
+        carouselIntervalSec,
+        autoVisualPerTrack: false,
+        showOrbs,
+        showOrbCaptions,
+        coverFrameMotion: activeCustom?.frameMotion ?? coverFrameMotionRef.current,
+        coverRotationTarget: activeCustom?.frameRotationTarget ?? coverRotationTargetRef.current,
+        showCoverCaption: showCoverCaptionRef.current,
+        visualDna: {
+          ...visualDna,
+          mixLayers: [...visualDna.mixLayers],
+        },
+        orbPreset: currentOrbPreset,
+        studioFrame: currentStudioFrame,
+        ...(capturedPreview ? { previewDataUrl: capturedPreview } : {}),
+        addedAt: Date.now(),
+      };
+
+      const nextList = [newPreset, ...scenePresetsRef.current.filter((p) => p.id !== newPreset.id)];
+      setScenePresets(nextList);
+      setActiveScenePresetId(newPreset.id);
+      setOrbPreset(newPreset.orbPreset);
+      setStudioPreset(newPreset.studioFrame);
+      try {
+        localStorage.setItem(STORAGE_SCENE_PRESETS_KEY, JSON.stringify(nextList));
+      } catch {
+        // ignore storage errors
+      }
+
+      const activeUser = cloudUserRef.current;
+      if (activeUser) {
+        setIsSavingScenePreset(true);
+        try {
+          const saved = await saveCloudScenePreset(activeUser.uid, newPreset, { isNew: true });
+          const syncedList = [saved, ...scenePresetsRef.current.filter((p) => p.id !== saved.id)];
+          setScenePresets(syncedList);
+          setActiveScenePresetId(saved.id);
+          try {
+            localStorage.setItem(STORAGE_SCENE_PRESETS_KEY, JSON.stringify(syncedList));
+          } catch {
+            // ignore storage errors
+          }
+          showToast(presetT.savedToast(saved.name), 'success');
+        } catch {
+          showToast(presetT.saveErrorToast, 'info');
+        } finally {
+          setIsSavingScenePreset(false);
+        }
+      } else {
+        showToast(presetT.savedToast(newPreset.name), 'success');
+      }
+
+      trackEvent('scene_preset_save', { synced_to_cloud: Boolean(activeUser) });
+      return true;
+    },
+    [
+      carouselIntervalSec,
+      isCarouselMode,
+      mixEnabled,
+      orbPreset,
+      paletteIndex,
+      presetT,
+      sceneDraftPreviewUrl,
+      showOrbCaptions,
+      showOrbs,
+      showToast,
+      studioPreset,
+      visualDna,
+      vizMode,
+    ]
+  );
+
+  const handleApplyScenePreset = useCallback(
+    (preset: ScenePreset) => {
+      autoCarouselForRadioRef.current = false;
+      setActiveScenePresetId(preset.id);
+      setAutoVisualPerTrack(false);
+      setVizMode(preset.vizMode);
+      setPaletteIndex(preset.paletteIndex);
+      setVisualDna({
+        ...preset.visualDna,
+        mixLayers: [...preset.visualDna.mixLayers],
+      });
+      setMixEnabled(preset.mixEnabled);
+      setIsCarouselMode(preset.isCarouselMode);
+      setCarouselIntervalSec(preset.carouselIntervalSec);
+      setShowOrbs(preset.showOrbs);
+      setShowOrbCaptions(preset.showOrbCaptions);
+
+      try {
+        localStorage.setItem(STORAGE_CAROUSEL_MODE_KEY, String(preset.isCarouselMode));
+        localStorage.setItem(STORAGE_CAROUSEL_INTERVAL_KEY, String(preset.carouselIntervalSec));
+        localStorage.setItem(STORAGE_ORBS_KEY, String(preset.showOrbs));
+        localStorage.setItem(STORAGE_CAPTIONS_KEY, String(preset.showOrbCaptions));
+      } catch {
+        // ignore storage errors
+      }
+
+      coverFrameMotionRef.current = preset.coverFrameMotion;
+      setCoverFrameMotion(preset.coverFrameMotion);
+      coverRotationTargetRef.current = preset.coverRotationTarget;
+      setCoverRotationTarget(preset.coverRotationTarget);
+      showCoverCaptionRef.current = preset.showCoverCaption;
+      setShowCoverCaption(preset.showCoverCaption);
+
+      setCustomStageMedia((prev) =>
+        prev
+          ? {
+              ...prev,
+              frameMotion: preset.coverFrameMotion,
+              frameRotationTarget: preset.coverRotationTarget,
+            }
+          : prev
+      );
+
+      setOrbPreset(preset.orbPreset);
+      orbConfigSnapshotRef.current = preset.orbPreset;
+      setStudioPreset(preset.studioFrame);
+      setStudioPresetApplyTick((tick) => tick + 1);
+      setCarouselResetTick((tick) => tick + 1);
+
+      showToast(presetT.appliedToast(preset.name), 'success');
+      trackEvent('scene_preset_apply', { viz_mode: preset.vizMode, palette: preset.paletteIndex });
+    },
+    [presetT, showToast]
+  );
+
+  const handleDeleteScenePreset = useCallback(
+    async (presetId: string) => {
+      const target = scenePresetsRef.current.find((p) => p.id === presetId);
+      const nextList = scenePresetsRef.current.filter((p) => p.id !== presetId);
+      setScenePresets(nextList);
+      setActiveScenePresetId((prev) => (prev === presetId ? null : prev));
+      try {
+        localStorage.setItem(STORAGE_SCENE_PRESETS_KEY, JSON.stringify(nextList));
+      } catch {
+        // ignore storage errors
+      }
+
+      const activeUser = cloudUserRef.current;
+      if (activeUser) {
+        try {
+          await deleteCloudScenePreset(activeUser.uid, presetId);
+        } catch {
+          showToast(presetT.deleteErrorToast, 'error');
+        }
+      }
+      if (target) {
+        showToast(presetT.deletedToast(target.name), 'info');
+      }
+      trackEvent('scene_preset_delete');
+    },
+    [presetT, showToast]
+  );
+
   const handleInstallApp = useCallback(async () => {
     if (isInstalled) {
       showToast(t.alreadyInstalledToast, 'info');
@@ -5373,6 +5741,8 @@ export default function App() {
         : prev
     );
   }, []);
+
+  advanceStageMediaRef.current = advanceStageMedia;
 
   // Auto-advance multi-photo / multi-video background sequence at configured interval while playing or recording live
   useEffect(() => {
@@ -6365,7 +6735,8 @@ export default function App() {
       isMobilePlaylistOpen ||
       isHelpOpen ||
       isInstallGuideOpen ||
-      isInstallPromoOpen
+      isInstallPromoOpen ||
+      isScenePresetsOpen
     ) {
       return;
     }
@@ -6460,6 +6831,7 @@ export default function App() {
       isHelpOpen ||
       isInstallGuideOpen ||
       isInstallPromoOpen ||
+      isScenePresetsOpen ||
       isStudioMode
     ) {
       return;
@@ -6760,6 +7132,8 @@ export default function App() {
         isRecording={isRecording}
         layeredBg={mixEnabled && visualDna.mixLayers.length > 0}
         liveOrbsSnapshotRef={liveOrbsSnapshotRef}
+        studioPreset={studioPreset}
+        studioPresetApplyTick={studioPresetApplyTick}
         onRandomizeStyle={() => randomizeVisual()}
         onStudioToast={(msg) => showToast(msg, 'info')}
       />
@@ -7139,6 +7513,8 @@ export default function App() {
           showCaptions={showOrbCaptions}
           isLayeredBackground={mixEnabled && visualDna.mixLayers.length > 0}
           snapshotRef={liveOrbsSnapshotRef}
+          orbPreset={orbPreset}
+          orbConfigSnapshotRef={orbConfigSnapshotRef}
           radioNowPlaying={currentTrack?.isRadio ? radioNowPlaying : null}
           showRadioNowPlaying={isShowingRadioNowPlaying}
           onSelectTrack={(idx) => void selectTrack(idx, true)}
@@ -7146,18 +7522,84 @@ export default function App() {
         />
       )}
 
+      {/* TOP-RIGHT SEMI-TRANSPARENT PRESET BUTTON (VISIBLE IN PLAYBACK & RECORD-ARMED MODES) */}
+      {!isRecording && !offlineExportState && (
+        <button
+          type="button"
+          data-no-zen-toggle="true"
+          title={presetT.buttonTitle}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            const currentOrb =
+              orbPreset ?? orbConfigSnapshotRef.current ?? buildFallbackOrbPresetConfig();
+            const sf = studioFrameStateRef.current;
+            const currentFrame: StudioFramePresetConfig = sf
+              ? {
+                  shape: sf.shape,
+                  fxMode: sf.fxMode,
+                  scaleX: Number(sf.scaleX.toFixed(3)),
+                  scaleY: Number(sf.scaleY.toFixed(3)),
+                  rotation: Number(sf.rotation.toFixed(3)),
+                }
+              : studioPreset ?? {
+                  shape: 'circle',
+                  fxMode: 'neon_halos',
+                  scaleX: 1,
+                  scaleY: 1,
+                  rotation: 0,
+                };
+            const snapUrl = captureStageThumbnailDataUrl({
+              sourceCanvas: masterCanvasRef.current,
+              liveOrbs: liveOrbsSnapshotRef.current,
+              orbPreset: currentOrb,
+              viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 1280,
+              viewportHeight: typeof window !== 'undefined' ? window.innerHeight : 720,
+              fallback: {
+                vizMode,
+                paletteIndex,
+                mixEnabled,
+                visualDna,
+                orbPreset: currentOrb,
+                studioFrame: currentFrame,
+                showOrbs,
+              },
+            });
+            setSceneDraftPreviewUrl(snapUrl ?? null);
+            setIsScenePresetsOpen(true);
+            trackEvent('modal_open', { modal: 'scene_presets' });
+          }}
+          className={`fixed right-3 sm:right-5 z-30 min-h-[38px] px-3 py-1.5 rounded-xl bg-black/35 hover:bg-black/55 backdrop-blur-md border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shadow-lg shadow-black/40 transition-all duration-200 cursor-pointer ${
+            activeScenePresetId
+              ? 'border-purple-400/50 text-purple-100'
+              : 'border-white/15 text-white/90 hover:text-white'
+          } ${
+            isRecordArmed && !currentTrack?.isRadio
+              ? uiVisible
+                ? 'top-[120px] md:top-[74px]'
+                : 'top-[62px] md:top-3'
+              : uiVisible
+              ? 'top-[max(4.65rem,calc(env(safe-area-inset-top)+4.1rem))]'
+              : 'top-[max(0.75rem,env(safe-area-inset-top))]'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+          <span>{presetT.buttonLabel}</span>
+        </button>
+      )}
+
       {/* TOAST NOTIFICATIONS */}
       <div
         className={`fixed right-4 z-[80] flex flex-col gap-2 max-w-[calc(100vw-2rem)] sm:max-w-md pointer-events-none transition-[top] duration-200 ${
           isRecording
             ? 'top-[136px] sm:top-[140px]'
-            : isRecordArmed
+            : isRecordArmed && !currentTrack?.isRadio
             ? uiVisible
-              ? 'top-[122px] sm:top-[128px]'
-              : 'top-[66px]'
+              ? 'top-[168px] md:top-[124px]'
+              : 'top-[108px] md:top-[62px]'
             : uiVisible
-            ? 'top-20'
-            : 'top-4'
+            ? 'top-[122px]'
+            : 'top-14'
         }`}
       >
         {toasts.map((t) => (
@@ -8198,6 +8640,28 @@ export default function App() {
       />
 
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+
+      <ScenePresetsModal
+        isOpen={isScenePresetsOpen}
+        presets={scenePresets}
+        activePresetId={activeScenePresetId}
+        isSaving={isSavingScenePreset}
+        cloudUser={cloudUser}
+        currentVizMode={vizMode}
+        currentPaletteIndex={paletteIndex}
+        currentMixEnabled={mixEnabled}
+        currentIsCarouselMode={isCarouselMode}
+        currentCarouselIntervalSec={carouselIntervalSec}
+        currentOrbPreview={orbPreset ?? orbConfigSnapshotRef.current}
+        currentPreviewDataUrl={sceneDraftPreviewUrl}
+        onClose={() => setIsScenePresetsOpen(false)}
+        onSavePreset={handleSaveScenePreset}
+        onApplyPreset={handleApplyScenePreset}
+        onDeletePreset={handleDeleteScenePreset}
+        onSignInGoogleCloud={() => handleSignInGoogleCloud()}
+        onSignInEmailCloud={(email, password, mode) => handleSignInEmailCloud(email, password, mode)}
+        onResetPasswordCloud={handleResetPasswordCloud}
+      />
     </div>
   );
 }

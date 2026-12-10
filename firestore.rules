@@ -99,6 +99,184 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidVisualDna(dna) {
+      return dna is map &&
+        dna.keys().hasAll(['seed', 'hueShift', 'dynamics', 'density', 'glow', 'direction', 'mixLayers']) &&
+        dna.keys().hasOnly(['seed', 'hueShift', 'dynamics', 'density', 'glow', 'direction', 'mixLayers']) &&
+        dna.seed is number &&
+        dna.seed >= 0 &&
+        dna.seed <= 100000 &&
+        dna.hueShift is number &&
+        dna.hueShift >= -360 &&
+        dna.hueShift <= 360 &&
+        dna.dynamics is number &&
+        dna.dynamics >= 0.1 &&
+        dna.dynamics <= 5 &&
+        dna.density is number &&
+        dna.density >= 0.1 &&
+        dna.density <= 5 &&
+        dna.glow is number &&
+        dna.glow >= 0.1 &&
+        dna.glow <= 5 &&
+        (dna.direction == 1 || dna.direction == -1) &&
+        dna.mixLayers is list &&
+        dna.mixLayers.size() <= 8 &&
+        (dna.mixLayers.size() == 0 || (dna.mixLayers[0] is number && dna.mixLayers[0] >= 0 && dna.mixLayers[0] <= 29));
+    }
+
+    function isValidOrbItemPreset(item) {
+      return item is map &&
+        item.keys().hasAll(['shape', 'fxMode', 'effect', 'glowRgb', 'sizeOffset', 'radarHueA', 'radarHueB', 'radarHueC']) &&
+        item.keys().hasOnly(['shape', 'fxMode', 'effect', 'glowRgb', 'sizeOffset', 'radarHueA', 'radarHueB', 'radarHueC']) &&
+        item.shape is string &&
+        item.shape.size() >= 1 &&
+        item.shape.size() <= 24 &&
+        item.fxMode is string &&
+        item.fxMode.size() >= 1 &&
+        item.fxMode.size() <= 32 &&
+        item.effect is string &&
+        item.effect.size() >= 1 &&
+        item.effect.size() <= 20 &&
+        item.glowRgb is string &&
+        item.glowRgb.size() >= 1 &&
+        item.glowRgb.size() <= 32 &&
+        item.sizeOffset is number &&
+        item.sizeOffset >= 0 &&
+        item.sizeOffset <= 60 &&
+        item.radarHueA is number &&
+        item.radarHueA >= 0 &&
+        item.radarHueA <= 360 &&
+        item.radarHueB is number &&
+        item.radarHueB >= 0 &&
+        item.radarHueB <= 360 &&
+        item.radarHueC is number &&
+        item.radarHueC >= 0 &&
+        item.radarHueC <= 360;
+    }
+
+    function isValidOrbPreset(op) {
+      return op is map &&
+        op.keys().hasAll(['totalOrbs', 'active', 'companions']) &&
+        op.keys().hasOnly(['totalOrbs', 'active', 'companions']) &&
+        op.totalOrbs is number &&
+        op.totalOrbs >= 1 &&
+        op.totalOrbs <= 5 &&
+        isValidOrbItemPreset(op.active) &&
+        op.companions is list &&
+        op.companions.size() <= 4 &&
+        (op.companions.size() == 0 || isValidOrbItemPreset(op.companions[0]));
+    }
+
+    function isValidStudioFramePreset(sf) {
+      return sf is map &&
+        sf.keys().hasAll(['shape', 'fxMode', 'scaleX', 'scaleY', 'rotation']) &&
+        sf.keys().hasOnly(['shape', 'fxMode', 'scaleX', 'scaleY', 'rotation']) &&
+        sf.shape is string &&
+        sf.shape.size() >= 1 &&
+        sf.shape.size() <= 24 &&
+        sf.fxMode is string &&
+        sf.fxMode.size() >= 1 &&
+        sf.fxMode.size() <= 32 &&
+        sf.scaleX is number &&
+        sf.scaleX >= 0.2 &&
+        sf.scaleX <= 3.0 &&
+        sf.scaleY is number &&
+        sf.scaleY >= 0.2 &&
+        sf.scaleY <= 3.0 &&
+        sf.rotation is number &&
+        sf.rotation >= -100 &&
+        sf.rotation <= 100;
+    }
+
+    function isValidScenePresetPreview(val) {
+      return val is string &&
+        val.size() <= 36000 &&
+        (val == '' || val.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidScenePreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'vizMode',
+          'paletteIndex',
+          'mixEnabled',
+          'isCarouselMode',
+          'carouselIntervalSec',
+          'autoVisualPerTrack',
+          'showOrbs',
+          'showOrbCaptions',
+          'coverFrameMotion',
+          'coverRotationTarget',
+          'showCoverCaption',
+          'visualDna',
+          'orbPreset',
+          'studioFrame',
+          'addedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'vizMode',
+          'paletteIndex',
+          'mixEnabled',
+          'isCarouselMode',
+          'carouselIntervalSec',
+          'autoVisualPerTrack',
+          'showOrbs',
+          'showOrbCaptions',
+          'coverFrameMotion',
+          'coverRotationTarget',
+          'showCoverCaption',
+          'visualDna',
+          'orbPreset',
+          'studioFrame',
+          'previewDataUrl',
+          'addedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        (!('previewDataUrl' in data) || isValidScenePresetPreview(data.previewDataUrl)) &&
+        data.ownerId is string &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.vizMode is number &&
+        data.vizMode >= 0 &&
+        data.vizMode <= 29 &&
+        data.paletteIndex is number &&
+        data.paletteIndex >= 0 &&
+        data.paletteIndex <= 7 &&
+        data.mixEnabled is bool &&
+        data.isCarouselMode is bool &&
+        data.carouselIntervalSec is number &&
+        data.carouselIntervalSec >= 1 &&
+        data.carouselIntervalSec <= 120 &&
+        data.autoVisualPerTrack is bool &&
+        data.showOrbs is bool &&
+        data.showOrbCaptions is bool &&
+        data.coverFrameMotion is string &&
+        data.coverFrameMotion.size() >= 1 &&
+        data.coverFrameMotion.size() <= 16 &&
+        data.coverFrameMotion in ['static', 'floating'] &&
+        data.coverRotationTarget is string &&
+        data.coverRotationTarget.size() >= 1 &&
+        data.coverRotationTarget.size() <= 16 &&
+        data.coverRotationTarget in ['none', 'frame-only', 'both', 'media-only'] &&
+        data.showCoverCaption is bool &&
+        isValidVisualDna(data.visualDna) &&
+        isValidOrbPreset(data.orbPreset) &&
+        isValidStudioFramePreset(data.studioFrame) &&
+        data.addedAt is number &&
+        data.addedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidTrackStat(data, trackId) {
       return data.keys().hasAll(['trackId', 'playerPlays', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['trackId', 'playerPlays', 'createdAt', 'updatedAt']) &&
@@ -217,6 +395,51 @@ service cloud.firestore {
           isValidId(folderId) &&
           isOwner(userId) &&
           hasUserWorkspace(userId);
+      }
+
+      match /scenePresets/{presetId} {
+        allow get: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwner(userId);
+        allow list: if isValidId(userId) &&
+          isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwner(userId) &&
+          isValidScenePreset(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwner(userId) &&
+          isValidScenePreset(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'vizMode',
+            'paletteIndex',
+            'mixEnabled',
+            'isCarouselMode',
+            'carouselIntervalSec',
+            'autoVisualPerTrack',
+            'showOrbs',
+            'showOrbCaptions',
+            'coverFrameMotion',
+            'coverRotationTarget',
+            'showCoverCaption',
+            'visualDna',
+            'orbPreset',
+            'studioFrame',
+            'previewDataUrl',
+            'addedAt',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwner(userId);
       }
     }
 

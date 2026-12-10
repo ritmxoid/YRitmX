@@ -25,7 +25,7 @@ export const DEFAULT_STAGE_MEDIA_TRANSITION: StageMediaTransition = 'dissolve';
 
 export function getStageMediaTransitionDurationSec(intervalSec: number): number {
   const safeInterval = Number.isFinite(intervalSec) && intervalSec > 0 ? intervalSec : 5;
-  return Math.min(0.9, Math.max(0.42, safeInterval * 0.36));
+  return Math.min(1.05, Math.max(0.45, safeInterval * 0.36));
 }
 
 // Ambient/backdrop layers that blend cleanly behind any foreground visualizer without clutter

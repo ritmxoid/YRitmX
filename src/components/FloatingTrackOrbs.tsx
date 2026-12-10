@@ -3,13 +3,15 @@ import { MutableRefObject, useId, useLayoutEffect, useMemo, useRef } from 'react
 import { extractShortRadioName } from '../constants/radioStations';
 import { DEFAULT_COVER_IMAGE } from '../constants/visualizer';
 import { useI18n } from '../i18n/I18nContext';
-import { Track } from '../types/audio';
+import { OrbPresetConfig, OrbPresetEffect, OrbPresetItemSpec, Track } from '../types/audio';
 import { trackEvent } from '../utils/analytics';
 import { formatPlayCount } from '../utils/audiusApi';
 import {
   createOrbFxState,
   getShapeClipPath,
   hslToCss,
+  ORB_FX_MODES,
+  ORB_SHAPES,
   OrbFxMode,
   OrbFxState,
   OrbShape,
@@ -27,13 +29,15 @@ interface FloatingTrackOrbsProps {
   showCaptions: boolean;
   isLayeredBackground?: boolean;
   snapshotRef?: MutableRefObject<LiveOrbSnapshot[]>;
+  orbPreset?: OrbPresetConfig | null;
+  orbConfigSnapshotRef?: MutableRefObject<OrbPresetConfig | null>;
   radioNowPlaying?: { title: string; artist: string } | null;
   showRadioNowPlaying?: boolean;
   onSelectTrack: (index: number) => void;
   onTogglePlay: () => void;
 }
 
-type OrbEffect = 'pulse' | 'shimmer' | 'sparkle' | 'neon' | 'aurora';
+type OrbEffect = OrbPresetEffect;
 
 const EFFECTS: OrbEffect[] = ['pulse', 'shimmer', 'sparkle', 'neon', 'aurora'];
 const GLOW_COLORS = [
@@ -145,6 +149,8 @@ export function FloatingTrackOrbs({
   showCaptions,
   isLayeredBackground = false,
   snapshotRef,
+  orbPreset = null,
+  orbConfigSnapshotRef,
   radioNowPlaying = null,
   showRadioNowPlaying = false,
   onSelectTrack,
@@ -156,11 +162,22 @@ export function FloatingTrackOrbs({
   const orbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const coverRefs = useRef<(HTMLDivElement | null)[]>([]);
   const hoverTextRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const livePropsRef = useRef({ isPlaying, analyser, isLayeredBackground, snapshotRef });
-  livePropsRef.current = { isPlaying, analyser, isLayeredBackground, snapshotRef };
+  const livePropsRef = useRef({
+    isPlaying,
+    analyser,
+    isLayeredBackground,
+    snapshotRef,
+    orbConfigSnapshotRef,
+  });
+  livePropsRef.current = {
+    isPlaying,
+    analyser,
+    isLayeredBackground,
+    snapshotRef,
+    orbConfigSnapshotRef,
+  };
 
-  // Active track orb + 1 to 4 random companion track orbs (2 to 5 spheres total)
-  // Each track change picks fresh effects (13 modes) and morphed shapes (circles, stars, polygons, hearts)
+  // Active track orb + 1 to 4 companion track orbs (or exact deterministic orbPreset when applied)
   const orbSpecs = useMemo(() => {
     if (tracks.length === 0) return [];
     const activeTrack = tracks[currentIndex];
@@ -169,14 +186,6 @@ export function FloatingTrackOrbs({
     const others = tracks
       .map((tr, idx) => ({ track: tr, indexInPlaylist: idx }))
       .filter((item) => item.indexInPlaylist !== currentIndex);
-
-    for (let i = others.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [others[i], others[j]] = [others[j], others[i]];
-    }
-
-    const companionCount = Math.min(others.length, 1 + Math.floor(Math.random() * 4));
-    const selectedCompanions = others.slice(0, companionCount);
 
     const isMobile =
       typeof window !== 'undefined' &&
@@ -203,6 +212,86 @@ export function FloatingTrackOrbs({
       };
     };
 
+    const resolveValidShape = (raw: string): OrbShape =>
+      (ORB_SHAPES as readonly string[]).includes(raw) ? (raw as OrbShape) : 'circle';
+    const resolveValidFxMode = (raw: string): OrbFxMode =>
+      (ORB_FX_MODES as readonly string[]).includes(raw) || raw === 'soft_fade'
+        ? (raw as OrbFxMode)
+        : 'neon_halos';
+    const resolveValidEffect = (raw: string): OrbEffect =>
+      EFFECTS.includes(raw as OrbEffect) ? (raw as OrbEffect) : 'pulse';
+
+    const createRandomHues = () => {
+      const hueA = Math.random() * 360;
+      const hueB = (hueA + 70 + Math.random() * 140) % 360;
+      const hueC = (hueB + 70 + Math.random() * 140) % 360;
+      return { radarHueA: hueA, radarHueB: hueB, radarHueC: hueC };
+    };
+
+    const orbTrack = formatOrbTrack(activeTrack);
+
+    if (orbPreset) {
+      const desiredCompanions = Math.max(0, Math.min(others.length, (orbPreset.totalOrbs || 1) - 1));
+      const selectedCompanions = others.slice(0, desiredCompanions);
+      const activeShape = resolveValidShape(orbPreset.active.shape);
+      const activeFx = resolveValidFxMode(orbPreset.active.fxMode);
+      const activeEffect = resolveValidEffect(orbPreset.active.effect);
+
+      return [
+        {
+          track: orbTrack,
+          indexInPlaylist: currentIndex,
+          isActive: true,
+          size: activeSize,
+          sizeOffset: 0,
+          effect: activeEffect,
+          fxMode: activeFx,
+          shape: activeShape,
+          clipPath: getShapeClipPath(activeShape),
+          glowRgb: orbPreset.active.glowRgb || GLOW_COLORS[0],
+          radarHueA: orbPreset.active.radarHueA,
+          radarHueB: orbPreset.active.radarHueB,
+          radarHueC: orbPreset.active.radarHueC,
+        },
+        ...selectedCompanions.map((item, idx) => {
+          const fallbackComp =
+            orbPreset.companions[idx] ??
+            orbPreset.companions[idx % Math.max(1, orbPreset.companions.length)] ??
+            orbPreset.active;
+          const compShape = resolveValidShape(fallbackComp.shape);
+          const compFx = resolveValidFxMode(fallbackComp.fxMode);
+          const compEffect = resolveValidEffect(fallbackComp.effect);
+          const sizeOffset =
+            typeof fallbackComp.sizeOffset === 'number'
+              ? Math.max(0, Math.min(60, Math.round(fallbackComp.sizeOffset)))
+              : (idx % 3) * 10;
+          return {
+            track: formatOrbTrack(item.track),
+            indexInPlaylist: item.indexInPlaylist,
+            isActive: false,
+            size: (isMobile ? 64 : 76) + sizeOffset,
+            sizeOffset,
+            effect: compEffect,
+            fxMode: compFx,
+            shape: compShape,
+            clipPath: getShapeClipPath(compShape),
+            glowRgb: fallbackComp.glowRgb || GLOW_COLORS[idx % GLOW_COLORS.length],
+            radarHueA: fallbackComp.radarHueA,
+            radarHueB: fallbackComp.radarHueB,
+            radarHueC: fallbackComp.radarHueC,
+          };
+        }),
+      ];
+    }
+
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+
+    const companionCount = Math.min(others.length, 1 + Math.floor(Math.random() * 4));
+    const selectedCompanions = others.slice(0, companionCount);
+
     const trackStyle = pickTrackOrbStyle();
     const isSingleRadio =
       tracks.length === 1 &&
@@ -218,7 +307,7 @@ export function FloatingTrackOrbs({
       : shapedSlot === 0
       ? trackStyle.shape
       : 'circle';
-    const orbTrack = formatOrbTrack(activeTrack);
+    const activeHues = createRandomHues();
 
     return [
       {
@@ -226,31 +315,37 @@ export function FloatingTrackOrbs({
         indexInPlaylist: currentIndex,
         isActive: true,
         size: activeSize,
+        sizeOffset: 0,
         effect: EFFECTS[Math.floor(Math.random() * EFFECTS.length)],
         fxMode: trackStyle.fxMode,
         shape: activeShape,
         clipPath: getShapeClipPath(activeShape),
         glowRgb: GLOW_COLORS[Math.floor(Math.random() * GLOW_COLORS.length)],
+        ...activeHues,
       },
       ...selectedCompanions.map((item, idx) => {
         const compShape: OrbShape = shapedSlot === idx + 1 ? trackStyle.shape : 'circle';
         const compStyle = pickCompanionOrbStyle(trackStyle.fxMode, compShape, idx);
         const finalShape: OrbShape = compShape;
+        const sizeOffset = (idx % 3) * 10;
+        const compHues = createRandomHues();
         return {
           track: formatOrbTrack(item.track),
           indexInPlaylist: item.indexInPlaylist,
           isActive: false,
-          size: (isMobile ? 64 : 76) + (idx % 3) * 10,
+          size: (isMobile ? 64 : 76) + sizeOffset,
+          sizeOffset,
           effect: EFFECTS[(idx + Math.floor(Math.random() * EFFECTS.length)) % EFFECTS.length],
           fxMode: compStyle.fxMode,
           shape: finalShape,
           clipPath: getShapeClipPath(finalShape),
           glowRgb:
             GLOW_COLORS[(idx + Math.floor(Math.random() * GLOW_COLORS.length)) % GLOW_COLORS.length],
+          ...compHues,
         };
       }),
     ];
-  }, [tracks, currentIndex, t.radioFmLabel]);
+  }, [tracks, currentIndex, t.radioFmLabel, orbPreset]);
 
   useLayoutEffect(() => {
     if (orbSpecs.length === 0) return;
@@ -289,6 +384,10 @@ export function FloatingTrackOrbs({
         : Math.min(width, height) * (0.22 + Math.random() * 0.16);
       const speed = spec.isActive ? 0.85 : 1.05;
       const moveAngle = Math.random() * Math.PI * 2;
+      const fxState = createOrbFxState();
+      fxState.radarHueA = spec.radarHueA;
+      fxState.radarHueB = spec.radarHueB;
+      fxState.radarHueC = spec.radarHueC;
       return {
         indexInPlaylist: spec.indexInPlaylist,
         x: width / 2 + Math.cos(angle) * startDist - spec.size / 2,
@@ -300,7 +399,7 @@ export function FloatingTrackOrbs({
         effect: spec.effect,
         fxMode: spec.fxMode,
         shape: spec.shape,
-        fxState: createOrbFxState(),
+        fxState,
         glowRgb: spec.glowRgb,
         isActive: spec.isActive,
         wobbleAmp: 0,
@@ -311,6 +410,24 @@ export function FloatingTrackOrbs({
         breathOpacityMult: 1,
       };
     });
+
+    if (livePropsRef.current.orbConfigSnapshotRef && orbSpecs.length > 0) {
+      const toItemSpec = (s: (typeof orbSpecs)[number]): OrbPresetItemSpec => ({
+        shape: s.shape,
+        fxMode: s.fxMode,
+        effect: s.effect,
+        glowRgb: s.glowRgb,
+        sizeOffset: s.sizeOffset,
+        radarHueA: s.radarHueA,
+        radarHueB: s.radarHueB,
+        radarHueC: s.radarHueC,
+      });
+      livePropsRef.current.orbConfigSnapshotRef.current = {
+        totalOrbs: Math.max(1, Math.min(5, orbSpecs.length)),
+        active: toItemSpec(orbSpecs[0]),
+        companions: orbSpecs.slice(1, 5).map(toItemSpec),
+      };
+    }
 
     const sparks: CollisionSpark[] = [];
     const ripples: ImpactRipple[] = [];
