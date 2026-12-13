@@ -9,10 +9,11 @@ import {
   Mp4OutputFormat,
   Output,
   Quality,
+  StreamTarget,
   canEncodeAudio,
   canEncodeVideo,
 } from 'mediabunny';
-import type { WrappedCanvas } from 'mediabunny';
+import type { StreamTargetChunk, WrappedCanvas } from 'mediabunny';
 import { getRecordingDimensions } from '../constants/recording';
 import {
   CAROUSEL_INTERVAL_OPTIONS,
@@ -96,10 +97,16 @@ export interface OfflineExportOptions {
   previewCanvas?: HTMLCanvasElement | null;
   onProgress?: (info: OfflineExportProgress) => void;
   signal?: AbortSignal;
+  /** Optional direct-to-disk writable stream (from showSaveFilePicker) for multi-GB exports. */
+  directFileWritable?: FileSystemWritableFileStream | null;
+  /** Optional cleanup hook if direct-file export is aborted or fails before finalizing. */
+  onAbortDirectFile?: () => Promise<void>;
 }
 
 export interface OfflineExportResult {
-  blob: Blob;
+  blob: Blob | null;
+  savedDirectlyToDisk?: boolean;
+  cleanupAfterDownload?: () => Promise<void>;
   fileExtension: 'mp4';
   durationSec: number;
   width: number;
@@ -122,6 +129,212 @@ const PROGRESS_INTERVAL_MS = 90;
 const PREVIEW_INTERVAL_MS = 120;
 const YIELD_INTERVAL_MS = 40;
 const NATIVE_AAC_SAFE_BITRATE = 192_000;
+const STREAM_CHUNK_SIZE = 8 * 1024 * 1024;
+const STREAM_EXPORT_THRESHOLD_BYTES = 64 * 1024 * 1024;
+const OPFS_EXPORT_THRESHOLD_BYTES = 180 * 1024 * 1024;
+const OPFS_TEMP_PREFIX = 'yritmx-export-';
+
+export const DIRECT_FILE_THRESHOLD_BYTES = 180 * 1024 * 1024;
+
+export function estimateOfflineOutputBytes(
+  durationSec: number,
+  aspect: RecordAspectRatio,
+  quality: RecordQualityPreset
+): number {
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return 0;
+  const dims = getRecordingDimensions(aspect, quality);
+  return Math.round(((dims.offlineBitrate + dims.audioBitrate) / 8) * durationSec);
+}
+
+interface ChunkedBlobBlock {
+  buf: Uint8Array<ArrayBuffer> | null;
+  blob: Blob | null;
+  filledEnd: number;
+}
+
+function createChunkedBlobSink(chunkSize = STREAM_CHUNK_SIZE) {
+  const blocks: ChunkedBlobBlock[] = [];
+  let sealedUpTo = 0;
+  let finalBlob: Blob | null = null;
+
+  const ensureBlock = async (idx: number): Promise<ChunkedBlobBlock> => {
+    while (blocks.length <= idx) {
+      const newIdx = blocks.length;
+      if (newIdx < idx && newIdx >= 1) {
+        blocks.push({
+          buf: null,
+          blob: new Blob([new Uint8Array(chunkSize)]),
+          filledEnd: chunkSize,
+        });
+      } else {
+        blocks.push({
+          buf: new Uint8Array(chunkSize),
+          blob: null,
+          filledEnd: 0,
+        });
+      }
+    }
+    const block = blocks[idx];
+    if (!block.buf) {
+      const nextBuf = new Uint8Array(chunkSize);
+      if (block.blob) {
+        const ab = await block.blob.arrayBuffer();
+        nextBuf.set(new Uint8Array(ab), 0);
+        block.blob = null;
+      }
+      block.buf = nextBuf;
+    }
+    return block;
+  };
+
+  const sealCompletedBlocksBefore = (activeIdx: number) => {
+    const startSeal = Math.max(1, sealedUpTo);
+    for (let i = startSeal; i < activeIdx; i++) {
+      const block = blocks[i];
+      if (block && block.buf) {
+        const view =
+          block.filledEnd === block.buf.byteLength
+            ? block.buf
+            : block.buf.subarray(0, block.filledEnd);
+        block.blob = new Blob([view]);
+        block.buf = null;
+      }
+      if (i >= sealedUpTo) {
+        sealedUpTo = i + 1;
+      }
+    }
+  };
+
+  const writable = new WritableStream<StreamTargetChunk>(
+    {
+      async write(chunk) {
+        const data = chunk.data;
+        if (!data || data.byteLength === 0) return;
+        let offset = 0;
+        let remaining = data.byteLength;
+        let pos = chunk.position;
+
+        while (remaining > 0) {
+          const idx = Math.floor(pos / chunkSize);
+          const inBlockOffset = pos % chunkSize;
+          const writeLen = Math.min(remaining, chunkSize - inBlockOffset);
+          const block = await ensureBlock(idx);
+          block.buf!.set(data.subarray(offset, offset + writeLen), inBlockOffset);
+          block.filledEnd = Math.max(block.filledEnd, inBlockOffset + writeLen);
+
+          if (idx > 1) {
+            sealCompletedBlocksBefore(idx);
+          }
+
+          pos += writeLen;
+          offset += writeLen;
+          remaining -= writeLen;
+        }
+      },
+      close() {
+        const parts: Blob[] = [];
+        for (let i = 0; i < blocks.length; i++) {
+          const block = blocks[i];
+          if (block.blob) {
+            parts.push(block.blob);
+            block.blob = null;
+          } else if (block.buf && block.filledEnd > 0) {
+            const view =
+              block.filledEnd === block.buf.byteLength
+                ? block.buf
+                : block.buf.subarray(0, block.filledEnd);
+            parts.push(new Blob([view]));
+            block.buf = null;
+          }
+        }
+        blocks.length = 0;
+        finalBlob = new Blob(parts, { type: 'video/mp4' });
+      },
+      abort() {
+        blocks.length = 0;
+        finalBlob = null;
+      },
+    },
+    new CountQueuingStrategy({ highWaterMark: 4 })
+  );
+
+  return {
+    writable,
+    getBlob(): Blob | null {
+      return finalBlob;
+    },
+    dispose() {
+      blocks.length = 0;
+      finalBlob = null;
+    },
+  };
+}
+
+interface OpfsTempTarget {
+  writable: FileSystemWritableFileStream;
+  getFile: () => Promise<File>;
+  cleanup: () => Promise<void>;
+}
+
+async function purgeStaleOpfsTempExports(keepName?: string): Promise<void> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return;
+    const root = await navigator.storage.getDirectory();
+    const dir = root as unknown as {
+      entries?: () => AsyncIterable<[string, FileSystemHandle]>;
+    };
+    if (typeof dir.entries !== 'function') return;
+    const stale: string[] = [];
+    for await (const [name] of dir.entries()) {
+      if (typeof name === 'string' && name.startsWith(OPFS_TEMP_PREFIX) && name !== keepName) {
+        stale.push(name);
+      }
+    }
+    for (const name of stale) {
+      await root.removeEntry(name).catch(() => {});
+    }
+  } catch {
+    // Ignore when OPFS is unsupported or opaque origin (e.g. file://)
+  }
+}
+
+async function tryOpenOpfsTempTarget(estimatedBytes: number): Promise<OpfsTempTarget | null> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return null;
+    if (typeof navigator.storage.estimate === 'function') {
+      const est = await navigator.storage.estimate();
+      if (
+        typeof est.quota === 'number' &&
+        typeof est.usage === 'number' &&
+        est.quota - est.usage < estimatedBytes * 1.15
+      ) {
+        return null;
+      }
+    }
+    const root = await navigator.storage.getDirectory();
+    const fileName = `${OPFS_TEMP_PREFIX}${Date.now()}.mp4`;
+    const handle = await root.getFileHandle(fileName, { create: true });
+    if (typeof handle.createWritable !== 'function') {
+      await root.removeEntry(fileName).catch(() => {});
+      return null;
+    }
+    const writable = await handle.createWritable();
+    return {
+      writable,
+      getFile: () => handle.getFile(),
+      cleanup: async () => {
+        try {
+          await writable.abort().catch(() => {});
+        } catch {
+          // ignore
+        }
+        await root.removeEntry(fileName).catch(() => {});
+      },
+    };
+  } catch {
+    return null;
+  }
+}
 
 let aacEncoderRegistered = false;
 
@@ -157,7 +370,8 @@ export async function safeFixMp4(
   }
 
   try {
-    const arrayBuffer = await rawBlob.arrayBuffer();
+    const headerSliceSize = Math.min(rawBlob.size, 4 * 1024 * 1024);
+    const arrayBuffer = await rawBlob.slice(0, headerSliceSize).arrayBuffer();
     const u8 = new Uint8Array(arrayBuffer);
     const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
 
@@ -185,7 +399,7 @@ export async function safeFixMp4(
 
     let movieTimescale = 1000;
     let patchedCount = 0;
-    const searchLimit = Math.min(u8.length, 4 * 1024 * 1024);
+    const searchLimit = u8.length;
 
     function walkBoxes(start: number, end: number) {
       let pos = start;
@@ -261,7 +475,9 @@ export async function safeFixMp4(
     walkBoxes(0, searchLimit);
 
     if (patchedCount > 0) {
-      return new Blob([u8], { type: rawBlob.type || 'video/mp4' });
+      return headerSliceSize < rawBlob.size
+        ? new Blob([u8, rawBlob.slice(headerSliceSize)], { type: rawBlob.type || 'video/mp4' })
+        : new Blob([u8], { type: rawBlob.type || 'video/mp4' });
     }
     return rawBlob;
   } catch (err) {
@@ -600,6 +816,8 @@ export async function exportStudioVideoOffline(
     previewCanvas,
     onProgress,
     signal,
+    directFileWritable = null,
+    onAbortDirectFile,
   } = options;
 
   const dims = getRecordingDimensions(aspect, quality);
@@ -658,7 +876,11 @@ export async function exportStudioVideoOffline(
   let customQueueCycleDurationSec = 0;
   let customOverlayAudio: AudioBuffer | null = null;
   let stageBgAudioBuf: AudioBuffer | null = null;
-  let output: Output<Mp4OutputFormat, BufferTarget> | null = null;
+  let output: Output<Mp4OutputFormat, BufferTarget | StreamTarget> | null = null;
+  let bufferTarget: BufferTarget | null = null;
+  let chunkedBlobSink: ReturnType<typeof createChunkedBlobSink> | null = null;
+  let opfsTarget: OpfsTempTarget | null = null;
+  let exportSucceeded = false;
 
   const useCustomStageMedia =
     Boolean(customStageMedia) &&
@@ -856,6 +1078,7 @@ export async function exportStudioVideoOffline(
 
     const totalDurationSec = Math.max(0.2, timelineCursor);
     let soundtrack = concatenateAudioSegments(audioSegments);
+    audioSegments.length = 0;
     if (!soundtrack && (customOverlayAudio || stageBgAudioBuf)) {
       const sampleRate =
         stageBgAudioBuf?.sampleRate ?? customOverlayAudio?.sampleRate ?? 48000;
@@ -869,12 +1092,16 @@ export async function exportStudioVideoOffline(
     if (soundtrack && customOverlayAudio) {
       soundtrack = mixLoopedOverlayAudio(soundtrack, customOverlayAudio);
     }
+    customOverlayAudio = null;
     if (soundtrack && stageBgAudioBuf) {
       soundtrack = mixLoopedOverlayAudio(soundtrack, stageBgAudioBuf);
     }
+    stageBgAudioBuf = null;
     const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
     const exportDuration = totalFrames / fps;
-    const fftSampler = soundtrack ? new OfflineAnalyserSampler(soundtrack, fps) : null;
+    let fftSampler: OfflineAnalyserSampler | null = soundtrack
+      ? new OfflineAnalyserSampler(soundtrack, fps)
+      : null;
 
     // Render canvas matches recording dimensions directly with logical coordinate scaling
     const renderCanvas = document.createElement('canvas');
@@ -889,10 +1116,46 @@ export async function exportStudioVideoOffline(
     renderCtx.imageSmoothingEnabled = true;
     renderCtx.imageSmoothingQuality = 'high';
 
-    output = new Output({
-      format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
-      target: new BufferTarget(),
-    });
+    await purgeStaleOpfsTempExports();
+    const estimatedBytes = estimateOfflineOutputBytes(exportDuration, aspect, quality);
+
+    if (directFileWritable) {
+      output = new Output({
+        format: new Mp4OutputFormat({ fastStart: false }),
+        target: new StreamTarget(directFileWritable as unknown as WritableStream<StreamTargetChunk>, {
+          chunked: true,
+          chunkSize: STREAM_CHUNK_SIZE,
+        }),
+      });
+    } else {
+      if (estimatedBytes >= OPFS_EXPORT_THRESHOLD_BYTES) {
+        opfsTarget = await tryOpenOpfsTempTarget(estimatedBytes);
+      }
+      if (opfsTarget) {
+        output = new Output({
+          format: new Mp4OutputFormat({ fastStart: false }),
+          target: new StreamTarget(
+            opfsTarget.writable as unknown as WritableStream<StreamTargetChunk>,
+            {
+              chunked: true,
+              chunkSize: STREAM_CHUNK_SIZE,
+            }
+          ),
+        });
+      } else if (estimatedBytes >= STREAM_EXPORT_THRESHOLD_BYTES) {
+        chunkedBlobSink = createChunkedBlobSink(STREAM_CHUNK_SIZE);
+        output = new Output({
+          format: new Mp4OutputFormat({ fastStart: false }),
+          target: new StreamTarget(chunkedBlobSink.writable, { chunked: false }),
+        });
+      } else {
+        bufferTarget = new BufferTarget();
+        output = new Output({
+          format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+          target: bufferTarget,
+        });
+      }
+    }
 
     const videoSource = new CanvasSource(renderCanvas, {
       codec: 'avc',
@@ -1276,35 +1539,81 @@ export async function exportStudioVideoOffline(
       }
     }
 
+    const hasAudioTrack = Boolean(audioSource);
     await pushAudioUntil(Infinity);
     throwIfAborted(signal);
     reportProgress(1 - FINALIZE_SHARE * 0.5, 'finalizing', true);
 
     videoSource.close();
     audioSource?.close();
-    await output.finalize();
+    // Release large uncompressed audio & FFT buffers before finalizing MP4 muxer
+    soundtrack = null;
+    fftSampler = null;
+    audioSource = null;
+    await yieldToEventLoop();
 
-    const buffer = output.target.buffer;
-    if (!buffer || buffer.byteLength === 0) {
-      throw new Error('MP4 muxer produced an empty file.');
-    }
+    await output.finalize();
     reportProgress(1, 'finalizing', true);
 
+    if (directFileWritable) {
+      exportSucceeded = true;
+      return {
+        blob: null,
+        savedDirectlyToDisk: true,
+        fileExtension: 'mp4',
+        durationSec: exportDuration,
+        width: dims.exportWidth,
+        height: dims.exportHeight,
+        fps,
+        hasAudio: hasAudioTrack,
+      };
+    }
+
+    let finalBlob: Blob | null = null;
+    let cleanupAfterDownload: (() => Promise<void>) | undefined;
+    if (opfsTarget) {
+      finalBlob = await opfsTarget.getFile();
+      const opfsCleanup = opfsTarget.cleanup;
+      cleanupAfterDownload = opfsCleanup;
+    } else if (chunkedBlobSink) {
+      finalBlob = chunkedBlobSink.getBlob();
+      chunkedBlobSink.dispose();
+    } else if (bufferTarget?.buffer) {
+      finalBlob = new Blob([bufferTarget.buffer], { type: 'video/mp4' });
+      bufferTarget.buffer = null;
+    }
+
+    if (!finalBlob || finalBlob.size === 0) {
+      throw new Error('MP4 muxer produced an empty file.');
+    }
+
+    exportSucceeded = true;
     return {
-      blob: new Blob([buffer], { type: 'video/mp4' }),
+      blob: finalBlob,
+      cleanupAfterDownload,
       fileExtension: 'mp4',
       durationSec: exportDuration,
       width: dims.exportWidth,
       height: dims.exportHeight,
       fps,
-      hasAudio: Boolean(audioSource),
+      hasAudio: hasAudioTrack,
     };
   } catch (err) {
+    if (directFileWritable) {
+      await onAbortDirectFile?.().catch(() => {});
+    }
     if (output && output.state !== 'finalized' && output.state !== 'canceled') {
       await output.cancel().catch(() => {});
     }
+    if (!exportSucceeded && opfsTarget) {
+      await opfsTarget.cleanup().catch(() => {});
+    }
+    chunkedBlobSink?.dispose();
     throw err;
   } finally {
+    if (!exportSucceeded && directFileWritable) {
+      await onAbortDirectFile?.().catch(() => {});
+    }
     for (const item of customQueueItems) {
       try {
         item.videoSource?.dispose();

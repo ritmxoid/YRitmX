@@ -62,8 +62,12 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/(?:llms\.txt|robots\.txt|sitemap\.xml)$/],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/(?:llms\.txt|robots\.txt|sitemap\.xml|yritmx-offline\.html)$/,
+          ],
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
+          globIgnores: ['**/yritmx-offline.html'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             {

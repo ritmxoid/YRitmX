@@ -10,6 +10,7 @@ import {
   Globe,
   HardDrive,
   Loader2,
+  Lock,
   LogOut,
   Trash2,
   User,
@@ -18,6 +19,7 @@ import {
 import { ChangeEvent, useState } from 'react';
 import { getCloudMessages } from '../i18n/cloudMessages';
 import { useI18n } from '../i18n/I18nContext';
+import { getOfflineMessages } from '../i18n/offlineMessages';
 import {
   ConfirmDeleteTarget,
   SavedFolderEntry,
@@ -72,6 +74,7 @@ interface SourcesModalProps {
   ) => Promise<{ ok: boolean; errorMsg?: string }>;
   onResetPasswordCloud?: (email: string) => Promise<{ ok: boolean; errorMsg?: string }>;
   onSignOutCloud?: () => void;
+  isStandaloneOffline?: boolean;
 }
 
 export function SourcesModal({
@@ -102,9 +105,12 @@ export function SourcesModal({
   onSignInEmailCloud,
   onResetPasswordCloud,
   onSignOutCloud,
+  isStandaloneOffline = false,
 }: SourcesModalProps) {
   const { t, lang } = useI18n();
   const cloudT = getCloudMessages(lang);
+  const offlineT = getOfflineMessages(lang);
+  const effectiveTab: SourceTab = isStandaloneOffline ? 'folder' : activeTab;
   const [audiusInput, setAudiusInput] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [isAudiusListOpen, setIsAudiusListOpen] = useState(true);
@@ -154,6 +160,7 @@ export function SourcesModal({
 
   const canUseDirectoryPicker =
     typeof window !== 'undefined' &&
+    window.location?.protocol !== 'file:' &&
     'showDirectoryPicker' in window &&
     window.self === window.top &&
     Boolean(onSelectDirectoryPicker);
@@ -238,7 +245,7 @@ export function SourcesModal({
   };
 
   const renderCloudSaveFooter = (tab: SourceTab) => {
-    if (!onSaveToCloud) return null;
+    if (isStandaloneOffline || !onSaveToCloud) return null;
     const btnGradient =
       tab === 'audius'
         ? 'bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 shadow-sky-950/40'
@@ -332,21 +339,31 @@ export function SourcesModal({
         <div className="grid grid-cols-3 gap-1 sm:gap-1.5 p-1 rounded-2xl bg-white/5 border border-white/10 mb-5">
           <button
             type="button"
-            onClick={() => onTabChange('audius')}
-            className={`min-w-0 py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer ${
-              activeTab === 'audius'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-gray-300 hover:text-white'
+            disabled={isStandaloneOffline}
+            title={isStandaloneOffline ? offlineT.networkLockedShort : undefined}
+            onClick={() => {
+              if (!isStandaloneOffline) onTabChange('audius');
+            }}
+            className={`min-w-0 py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition ${
+              isStandaloneOffline
+                ? 'text-gray-500 opacity-50 cursor-not-allowed'
+                : effectiveTab === 'audius'
+                ? 'bg-sky-600 text-white shadow-sm cursor-pointer'
+                : 'text-gray-300 hover:text-white cursor-pointer'
             }`}
           >
-            <Cloud className="w-3.5 h-3.5 shrink-0" />
+            {isStandaloneOffline ? (
+              <Lock className="w-3 h-3 shrink-0" />
+            ) : (
+              <Cloud className="w-3.5 h-3.5 shrink-0" />
+            )}
             <span className="truncate">{t.tabAudius}</span>
           </button>
           <button
             type="button"
             onClick={() => onTabChange('folder')}
             className={`min-w-0 py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer ${
-              activeTab === 'folder'
+              effectiveTab === 'folder'
                 ? 'bg-purple-600 text-white shadow-sm'
                 : 'text-gray-300 hover:text-white'
             }`}
@@ -356,20 +373,30 @@ export function SourcesModal({
           </button>
           <button
             type="button"
-            onClick={() => onTabChange('url')}
-            className={`min-w-0 py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer ${
-              activeTab === 'url'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-gray-300 hover:text-white'
+            disabled={isStandaloneOffline}
+            title={isStandaloneOffline ? offlineT.networkLockedShort : undefined}
+            onClick={() => {
+              if (!isStandaloneOffline) onTabChange('url');
+            }}
+            className={`min-w-0 py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition ${
+              isStandaloneOffline
+                ? 'text-gray-500 opacity-50 cursor-not-allowed'
+                : effectiveTab === 'url'
+                ? 'bg-emerald-600 text-white shadow-sm cursor-pointer'
+                : 'text-gray-300 hover:text-white cursor-pointer'
             }`}
           >
-            <Globe className="w-3.5 h-3.5 shrink-0" />
+            {isStandaloneOffline ? (
+              <Lock className="w-3 h-3 shrink-0" />
+            ) : (
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+            )}
             <span className="truncate">{t.tabUrl}</span>
           </button>
         </div>
 
         {/* TAB 1: AUDIUS */}
-        {activeTab === 'audius' && (
+        {effectiveTab === 'audius' && (
           <div className="space-y-4">
             <p className="text-xs text-gray-400">{t.audiusHint}</p>
             <form onSubmit={handleAudiusSubmit} className="flex items-stretch gap-2 min-w-0">
@@ -469,8 +496,14 @@ export function SourcesModal({
         )}
 
         {/* TAB 2: LOCAL FOLDER */}
-        {activeTab === 'folder' && (
+        {effectiveTab === 'folder' && (
           <div className="space-y-4">
+            {isStandaloneOffline && (
+              <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-400/25 text-[11px] text-amber-200/95 leading-snug">
+                <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                <span>{offlineT.networkLockedNotice}</span>
+              </div>
+            )}
             <p className="text-xs text-gray-400 leading-relaxed">{t.folderHint}</p>
 
             <div className="space-y-2.5">
@@ -611,7 +644,7 @@ export function SourcesModal({
         )}
 
         {/* TAB 3: EXTERNAL URL / REPOSITORY */}
-        {activeTab === 'url' && (
+        {effectiveTab === 'url' && (
           <div className="space-y-4">
             <p className="text-xs text-gray-400 leading-relaxed">
               {t.urlHintHtmlParts.before} <strong>GitHub</strong>,{' '}

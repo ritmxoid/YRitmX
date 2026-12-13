@@ -1,3 +1,5 @@
+import { IS_STANDALONE_OFFLINE } from './standaloneMode';
+
 type AnalyticsParamValue = string | number | boolean | undefined;
 export type AnalyticsParams = Record<string, AnalyticsParamValue>;
 
@@ -9,7 +11,7 @@ declare global {
 }
 
 export function trackEvent(eventName: string, params?: AnalyticsParams): void {
-  if (typeof window === 'undefined') return;
+  if (IS_STANDALONE_OFFLINE || typeof window === 'undefined') return;
   try {
     window.dataLayer = window.dataLayer || [];
     const cleanParams: Record<string, string | number | boolean> = {};

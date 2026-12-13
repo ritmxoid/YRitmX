@@ -11,6 +11,7 @@ import {
   ImagePlus,
   Layers,
   ListMusic,
+  Lock,
   Maximize2,
   Menu,
   Minimize2,
@@ -97,9 +98,11 @@ import {
 import { useI18n } from './i18n/I18nContext';
 import { getCloudMessages } from './i18n/cloudMessages';
 import { getHelpMessages } from './i18n/helpMessages';
+import { getOfflineMessages } from './i18n/offlineMessages';
 import { getPresetMessages } from './i18n/presetMessages';
 import { getStudioMessages } from './i18n/studioMessages';
 import { trackEvent } from './utils/analytics';
+import { IS_STANDALONE_OFFLINE } from './utils/standaloneMode';
 import {
   CloudUserInfo,
   deleteCloudScenePreset,
@@ -124,6 +127,8 @@ import {
 } from './utils/firebaseCloud';
 import { captureStageThumbnailDataUrl } from './utils/scenePresetThumbnail';
 import {
+  DIRECT_FILE_THRESHOLD_BYTES,
+  estimateOfflineOutputBytes,
   exportStudioVideoOffline,
   isExportAbortError,
   OfflineCorsAudioError,
@@ -487,6 +492,7 @@ export default function App() {
   const helpT = useMemo(() => getHelpMessages(lang), [lang]);
   const cloudT = useMemo(() => getCloudMessages(lang), [lang]);
   const presetT = useMemo(() => getPresetMessages(lang), [lang]);
+  const offlineT = useMemo(() => getOfflineMessages(lang), [lang]);
   const initialPrefsRef = useRef(loadPlayerPrefs());
   const initialSessionRef = useRef<SavedPlaybackSession | null>(loadPlaybackSession());
   const initialRestoreConsumedRef = useRef(false);
@@ -689,10 +695,10 @@ export default function App() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isOnline, setIsOnline] = useState<boolean>(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
+    IS_STANDALONE_OFFLINE ? false : typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [isLoadingTracks, setIsLoadingTracks] = useState<boolean>(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
+    IS_STANDALONE_OFFLINE ? false : typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isParsingFiles, setIsParsingFiles] = useState(false);
@@ -772,9 +778,12 @@ export default function App() {
   const savedFoldersRef = useRef<SavedFolderEntry[]>(savedFolders);
 
   const [isSourcesOpen, setIsSourcesOpen] = useState(false);
-  const [sourcesTab, setSourcesTab] = useState<SourceTab>('audius');
+  const [sourcesTab, setSourcesTab] = useState<SourceTab>(() =>
+    IS_STANDALONE_OFFLINE ? 'folder' : 'audius'
+  );
   const [isEqOpen, setIsEqOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDownloadingOfflineHtml, setIsDownloadingOfflineHtml] = useState(false);
   const [isMobilePlaylistOpen, setIsMobilePlaylistOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
@@ -1118,6 +1127,7 @@ export default function App() {
 
   // Subscribe to Firebase Auth & automatically merge cloud-saved sources on sign-in
   useEffect(() => {
+    if (IS_STANDALONE_OFFLINE) return;
     const unsubscribe = subscribeCloudAuth((user) => {
       cloudUserRef.current = user;
       setCloudUser(user);
@@ -1652,7 +1662,7 @@ export default function App() {
       setRadioDisplayCycle('station');
     }
 
-    if (!isOnline || !isPlaying) {
+    if (IS_STANDALONE_OFFLINE || !isOnline || !isPlaying) {
       return;
     }
 
@@ -2584,6 +2594,7 @@ export default function App() {
 
   const syncPlayerPlaysForTracks = useCallback(
     async (tracks: Track[]) => {
+      if (IS_STANDALONE_OFFLINE) return;
       const ids = tracks.map((tr) => tr.id).filter((id) => isValidTrackStatId(id));
       if (ids.length === 0) return;
       try {
@@ -2604,7 +2615,7 @@ export default function App() {
 
   const recordAudiusTrackListen = useCallback(
     async (trackId: string) => {
-      if (!isValidTrackStatId(trackId)) return;
+      if (IS_STANDALONE_OFFLINE || !isValidTrackStatId(trackId)) return;
       const prevCached = playerPlaysCacheRef.current.get(trackId) ?? 0;
       const optimistic = prevCached + 1;
       playerPlaysCacheRef.current.set(trackId, optimistic);
@@ -2643,6 +2654,10 @@ export default function App() {
         restore?: RestoreOptions;
       }
     ) => {
+      if (IS_STANDALONE_OFFLINE) {
+        setIsLoadingTracks(false);
+        return;
+      }
       const loadSeq = ++sourceLoadSeqRef.current;
       setIsLoadingTracks(true);
       setLoadError(null);
@@ -3123,6 +3138,10 @@ export default function App() {
   );
 
   const handleSelectDirectoryPicker = useCallback(async () => {
+    if (typeof window !== 'undefined' && window.location?.protocol === 'file:') {
+      reselectFolderInputRef.current?.click();
+      return;
+    }
     const pickerFn = (
       window as unknown as {
         showDirectoryPicker?: (opts?: {
@@ -3130,7 +3149,10 @@ export default function App() {
         }) => Promise<FileSystemDirectoryHandle>;
       }
     ).showDirectoryPicker;
-    if (!pickerFn) return;
+    if (!pickerFn) {
+      reselectFolderInputRef.current?.click();
+      return;
+    }
 
     try {
       const dirHandle = await pickerFn({ mode: 'read' });
@@ -3309,6 +3331,7 @@ export default function App() {
       showToast(t.reselectFolderToast(folder.name), 'info');
       if (
         typeof window !== 'undefined' &&
+        window.location?.protocol !== 'file:' &&
         'showDirectoryPicker' in window &&
         window.self === window.top
       ) {
@@ -3339,6 +3362,10 @@ export default function App() {
         restore?: RestoreOptions;
       }
     ) => {
+      if (IS_STANDALONE_OFFLINE) {
+        setIsLoadingUrl(false);
+        return;
+      }
       const loadSeq = ++sourceLoadSeqRef.current;
       setIsLoadingUrl(true);
       setLoadError(null);
@@ -3499,6 +3526,7 @@ export default function App() {
   );
 
   const handleCycleFmStation = useCallback(async (step: 1 | -1 = 1) => {
+    if (IS_STANDALONE_OFFLINE) return;
     const builtInStations = getDefaultFmStationsForLang(lang).map((station) => ({
       key: station.key,
       url: station.url,
@@ -3687,6 +3715,10 @@ export default function App() {
 
   // Track browser online/offline transitions smoothly
   useEffect(() => {
+    if (IS_STANDALONE_OFFLINE) {
+      setIsOnline(false);
+      return;
+    }
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
@@ -3709,7 +3741,11 @@ export default function App() {
           time: session.currentTime,
         }
       : undefined;
-    const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+    const online = IS_STANDALONE_OFFLINE
+      ? false
+      : typeof navigator === 'undefined'
+      ? true
+      : navigator.onLine;
 
     if (session?.sourceType === 'demo') {
       initialStartupStartedOnlineRef.current = true;
@@ -3793,6 +3829,13 @@ export default function App() {
       return;
     }
 
+    if (IS_STANDALONE_OFFLINE) {
+      setIsLoadingTracks(false);
+      setLoadError(null);
+      initialRestoreConsumedRef.current = true;
+      return;
+    }
+
     if (session?.sourceType === 'url' && session.url) {
       if (!online) {
         setIsLoadingTracks(false);
@@ -3841,6 +3884,7 @@ export default function App() {
 
   // Retry online restore ONLY if initial startup happened offline (never duplicate the mount restore)
   useEffect(() => {
+    if (IS_STANDALONE_OFFLINE) return;
     if (
       isOnline &&
       playlist.length === 0 &&
@@ -4207,7 +4251,11 @@ export default function App() {
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+            const liveRevokeMs = Math.max(
+              15000,
+              Math.min(180000, Math.round((finalBlob.size / (1024 * 1024)) * 200))
+            );
+            window.setTimeout(() => URL.revokeObjectURL(url), liveRevokeMs);
             showToast(studioT.recordSavedToast, 'success');
             trackEvent('studio_mp4_exported', {
               mode: 'live',
@@ -4300,8 +4348,88 @@ export default function App() {
       return;
     }
 
+    const activeTrack = tracksSnapshot[currentIndexRef.current] ?? tracksSnapshot[0];
+    const activeEl = getActiveMediaElement(activeTrack);
+    let estDurationSec = 0;
+    if (activeTrack) {
+      const liveDur =
+        activeEl && Number.isFinite(activeEl.duration) && activeEl.duration > 0
+          ? activeEl.duration
+          : 0;
+      estDurationSec = liveDur || activeTrack.durationHint || 0;
+      if (
+        !isShuffle &&
+        !isRepeat &&
+        (activeTrack.mediaType === 'image' || activeTrack.mediaType === 'video')
+      ) {
+        for (let idx = currentIndexRef.current + 1; idx < tracksSnapshot.length; idx++) {
+          const candidate = tracksSnapshot[idx];
+          if (candidate.mediaType === 'image' || candidate.mediaType === 'video') {
+            estDurationSec +=
+              candidate.durationHint && candidate.durationHint > 0
+                ? candidate.durationHint
+                : IMAGE_SLIDE_DURATION_SEC;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    const estimatedBytes = estimateOfflineOutputBytes(estDurationSec, recordAspect, recordQuality);
+
+    let directFileWritable: FileSystemWritableFileStream | null = null;
+    let directFileHandle: FileSystemFileHandle | null = null;
+    let directAborted = false;
+    const savePicker = (
+      window as unknown as {
+        showSaveFilePicker?: (opts?: {
+          suggestedName?: string;
+          types?: Array<{ description?: string; accept: Record<string, string[]> }>;
+        }) => Promise<FileSystemFileHandle>;
+      }
+    ).showSaveFilePicker;
+
+    if (
+      estimatedBytes >= DIRECT_FILE_THRESHOLD_BYTES &&
+      typeof savePicker === 'function' &&
+      window.location?.protocol !== 'file:'
+    ) {
+      try {
+        directFileHandle = await savePicker({
+          suggestedName: 'yritmx-space-studio.mp4',
+          types: [{ description: 'MP4 Video', accept: { 'video/mp4': ['.mp4'] } }],
+        });
+        directFileWritable = await directFileHandle.createWritable();
+      } catch (pickerErr) {
+        if (isExportAbortError(pickerErr)) {
+          showToast(studioT.offlineCancelledToast, 'info');
+          return;
+        }
+        directFileHandle = null;
+        directFileWritable = null;
+      }
+    }
+
+    const abortDirectFile = async () => {
+      if (directAborted) return;
+      directAborted = true;
+      if (directFileWritable) {
+        try {
+          await directFileWritable.abort();
+        } catch {
+          // ignore
+        }
+        directFileWritable = null;
+      }
+      const removableHandle = directFileHandle as unknown as { remove?: () => Promise<void> } | null;
+      if (removableHandle && typeof removableHandle.remove === 'function') {
+        await removableHandle.remove().catch(() => {});
+      }
+    };
+
     const cap = await resolveOfflineVideoCapability(recordAspect, recordQuality);
     if (!cap.supported) {
+      await abortDirectFile();
       showToast(studioT.offlineUnsupportedFallbackToast, 'info');
       setRecordRenderMode('live');
       try {
@@ -4313,7 +4441,6 @@ export default function App() {
       return;
     }
 
-    const activeEl = getActiveMediaElement();
     if (activeEl && !activeEl.paused) {
       activeEl.pause();
     }
@@ -4397,16 +4524,29 @@ export default function App() {
           setOfflineExportState(info);
         },
         signal: controller.signal,
+        directFileWritable,
+        onAbortDirectFile: abortDirectFile,
       });
 
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `yritmx-space-studio.${result.fileExtension}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      if (result.blob) {
+        const url = URL.createObjectURL(result.blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `yritmx-space-studio.${result.fileExtension}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        const revokeDelayMs = Math.max(
+          15000,
+          Math.min(180000, Math.round((result.blob.size / (1024 * 1024)) * 200))
+        );
+        window.setTimeout(() => {
+          URL.revokeObjectURL(url);
+          if (result.cleanupAfterDownload) {
+            void result.cleanupAfterDownload().catch(() => {});
+          }
+        }, revokeDelayMs);
+      }
 
       showToast(
         studioT.offlineSavedToast(`${result.width}×${result.height}`, result.fps),
@@ -4415,7 +4555,7 @@ export default function App() {
       trackEvent('studio_mp4_exported', {
         mode: 'offline',
         mime_type: 'video/mp4',
-        bytes: result.blob.size,
+        bytes: result.blob ? result.blob.size : estimatedBytes,
         studio_mode: isStudioModeRef.current,
         aspect: recordAspect,
         quality: recordQuality,
@@ -5172,7 +5312,7 @@ export default function App() {
 
   // Show mystical install promo modal once on first launch when not already installed
   useEffect(() => {
-    if (isInstalled || isStandaloneDisplay) {
+    if (IS_STANDALONE_OFFLINE || isInstalled || isStandaloneDisplay) {
       setIsInstallPromoOpen(false);
       return;
     }
@@ -5203,9 +5343,10 @@ export default function App() {
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   const openSources = useCallback((tab: SourceTab) => {
-    setSourcesTab(tab);
+    const safeTab: SourceTab = IS_STANDALONE_OFFLINE ? 'folder' : tab;
+    setSourcesTab(safeTab);
     setIsSourcesOpen(true);
-    trackEvent('modal_open', { modal: 'sources', tab });
+    trackEvent('modal_open', { modal: 'sources', tab: safeTab });
   }, []);
 
   const handleResumePendingFolder = useCallback(async () => {
@@ -5634,6 +5775,7 @@ export default function App() {
   );
 
   const handleInstallApp = useCallback(async () => {
+    if (IS_STANDALONE_OFFLINE) return;
     if (isInstalled) {
       showToast(t.alreadyInstalledToast, 'info');
       return;
@@ -5646,6 +5788,41 @@ export default function App() {
       setIsInstallGuideOpen(true);
     }
   }, [isInstalled, promptInstall, showToast, t]);
+
+  const handleDownloadOfflineHtml = useCallback(async () => {
+    if (IS_STANDALONE_OFFLINE || isDownloadingOfflineHtml) return;
+    setIsDownloadingOfflineHtml(true);
+    try {
+      const response = await fetch(`/yritmx-offline.html?v=${encodeURIComponent(APP_VERSION)}`, {
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const htmlText = await response.text();
+      if (!htmlText.includes('data-standalone-offline="true"')) {
+        throw new Error('Invalid offline bundle response');
+      }
+      const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = blobUrl;
+      anchor.download = 'yritmx.html';
+      anchor.style.display = 'none';
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      window.setTimeout(() => {
+        URL.revokeObjectURL(blobUrl);
+      }, 4000);
+      showToast(offlineT.downloadOfflineHtmlSuccessToast, 'success');
+      trackEvent('offline_html_download', { version: APP_VERSION });
+    } catch {
+      showToast(offlineT.downloadOfflineHtmlErrorToast, 'error');
+    } finally {
+      setIsDownloadingOfflineHtml(false);
+    }
+  }, [isDownloadingOfflineHtml, offlineT, showToast]);
 
   const handleToggleFullscreen = useCallback(async () => {
     const outcome = await toggleFullscreen();
@@ -7717,19 +7894,39 @@ export default function App() {
 
             <button
               type="button"
+              disabled={IS_STANDALONE_OFFLINE}
+              title={IS_STANDALONE_OFFLINE ? offlineT.networkLockedShort : undefined}
               onClick={() => openSources('audius')}
-              className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/30 hover:bg-sky-600/30 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                IS_STANDALONE_OFFLINE
+                  ? 'bg-white/[0.03] text-gray-500 border-white/10 opacity-45 cursor-not-allowed'
+                  : 'bg-sky-600/20 text-sky-300 border-sky-500/30 hover:bg-sky-600/30 cursor-pointer'
+              }`}
             >
-              <Cloud className="w-3.5 h-3.5" />
+              {IS_STANDALONE_OFFLINE ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5" />
+              )}
               <span>{t.audiusBtn}</span>
             </button>
 
             <button
               type="button"
+              disabled={IS_STANDALONE_OFFLINE}
+              title={IS_STANDALONE_OFFLINE ? offlineT.networkLockedShort : undefined}
               onClick={() => openSources('url')}
-              className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-white/5 text-gray-200 border border-white/10 hover:bg-white/10 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                IS_STANDALONE_OFFLINE
+                  ? 'bg-white/[0.03] text-gray-500 border-white/10 opacity-45 cursor-not-allowed'
+                  : 'bg-white/5 text-gray-200 border-white/10 hover:bg-white/10 cursor-pointer'
+              }`}
             >
-              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              {IS_STANDALONE_OFFLINE ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              )}
               <span>{t.urlBtn}</span>
             </button>
 
@@ -7779,7 +7976,7 @@ export default function App() {
               <Sliders className="w-4 h-4" />
             </button>
 
-            {isInstallable && !isInstalled && (
+            {!IS_STANDALONE_OFFLINE && isInstallable && !isInstalled && (
               <button
                 type="button"
                 onClick={() => void handleInstallApp()}
@@ -7894,7 +8091,7 @@ export default function App() {
                 coverSwipeHandledRef.current = false;
                 return;
               }
-              openSources(!isOnline && playlist.length === 0 ? 'folder' : 'audius');
+              openSources(IS_STANDALONE_OFFLINE || (!isOnline && playlist.length === 0) ? 'folder' : 'audius');
             }}
             aria-label={t.coverAriaLabel}
             className="relative group w-56 h-56 sm:w-64 sm:h-64 lg:w-72 lg:h-72 xl:w-80 xl:h-80 [@media(max-height:540px)_and_(orientation:landscape)]:w-36 [@media(max-height:540px)_and_(orientation:landscape)]:h-36 [@media(min-height:541px)_and_(max-height:700px)_and_(orientation:landscape)]:w-48 [@media(min-height:541px)_and_(max-height:700px)_and_(orientation:landscape)]:h-48 rounded-3xl overflow-hidden glass shadow-2xl shadow-purple-950/50 border border-white/10 transition-transform duration-300 hover:scale-[1.02] cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 touch-none select-none"
@@ -8236,12 +8433,15 @@ export default function App() {
               )}
               <button
                 type="button"
-                onPointerDown={handleFmHoldStart}
-                onPointerUp={handleFmHoldCancel}
-                onPointerLeave={handleFmHoldCancel}
-                onPointerCancel={handleFmHoldCancel}
+                disabled={IS_STANDALONE_OFFLINE}
+                title={IS_STANDALONE_OFFLINE ? offlineT.networkLockedShort : undefined}
+                onPointerDown={IS_STANDALONE_OFFLINE ? undefined : handleFmHoldStart}
+                onPointerUp={IS_STANDALONE_OFFLINE ? undefined : handleFmHoldCancel}
+                onPointerLeave={IS_STANDALONE_OFFLINE ? undefined : handleFmHoldCancel}
+                onPointerCancel={IS_STANDALONE_OFFLINE ? undefined : handleFmHoldCancel}
                 onContextMenu={(e) => e.preventDefault()}
                 onClick={() => {
+                  if (IS_STANDALONE_OFFLINE) return;
                   if (fmHoldTriggeredRef.current) {
                     fmHoldTriggeredRef.current = false;
                     return;
@@ -8249,17 +8449,28 @@ export default function App() {
                   void handleCycleFmStation(1);
                 }}
                 aria-label="FM"
-                className={`relative overflow-hidden h-10 px-3 rounded-xl border flex items-center justify-center cursor-pointer select-none touch-manipulation transition-transform active:scale-95 animate-fm-btn-glow ${
-                  currentTrack?.isRadio
-                    ? 'bg-gradient-to-tr from-cyan-500/30 via-purple-500/30 to-fuchsia-500/30 text-white'
-                    : 'bg-gradient-to-tr from-cyan-500/15 via-purple-500/20 to-fuchsia-500/20 text-cyan-100 hover:text-white'
+                className={`relative overflow-hidden h-10 px-3 rounded-xl border flex items-center justify-center gap-1 select-none touch-manipulation transition-transform ${
+                  IS_STANDALONE_OFFLINE
+                    ? 'bg-white/[0.03] border-white/10 text-gray-500 opacity-45 cursor-not-allowed'
+                    : currentTrack?.isRadio
+                    ? 'bg-gradient-to-tr from-cyan-500/30 via-purple-500/30 to-fuchsia-500/30 text-white cursor-pointer active:scale-95 animate-fm-btn-glow'
+                    : 'bg-gradient-to-tr from-cyan-500/15 via-purple-500/20 to-fuchsia-500/20 text-cyan-100 hover:text-white cursor-pointer active:scale-95 animate-fm-btn-glow'
                 }`}
               >
+                {!IS_STANDALONE_OFFLINE && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-fm-btn-shimmer"
+                  />
+                )}
+                {IS_STANDALONE_OFFLINE && <Lock className="w-3 h-3 shrink-0" />}
                 <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-fm-btn-shimmer"
-                />
-                <span className="relative z-10 text-xs font-extrabold tracking-widest bg-gradient-to-r from-cyan-200 via-white to-fuchsia-200 bg-clip-text text-transparent">
+                  className={`relative z-10 text-xs font-extrabold tracking-widest ${
+                    IS_STANDALONE_OFFLINE
+                      ? 'text-gray-400'
+                      : 'bg-gradient-to-r from-cyan-200 via-white to-fuchsia-200 bg-clip-text text-transparent'
+                  }`}
+                >
                   FM
                 </span>
               </button>
@@ -8484,6 +8695,7 @@ export default function App() {
         onSignInEmailCloud={handleSignInEmailCloud}
         onResetPasswordCloud={handleResetPasswordCloud}
         onSignOutCloud={() => void handleSignOutCloud()}
+        isStandaloneOffline={IS_STANDALONE_OFFLINE}
       />
 
       {/* EQUALIZER MODAL */}
@@ -8551,6 +8763,9 @@ export default function App() {
         }}
         onToggleFullscreen={() => void handleToggleFullscreen()}
         onInstallApp={() => void handleInstallApp()}
+        isStandaloneOffline={IS_STANDALONE_OFFLINE}
+        isDownloadingOfflineHtml={isDownloadingOfflineHtml}
+        onDownloadOfflineHtml={!IS_STANDALONE_OFFLINE ? () => void handleDownloadOfflineHtml() : undefined}
       />
 
       <StageMediaModal
@@ -8613,7 +8828,7 @@ export default function App() {
       />
 
       <FirstLaunchInstallModal
-        isOpen={isInstallPromoOpen && !isInstalled && !isStandaloneDisplay}
+        isOpen={!IS_STANDALONE_OFFLINE && isInstallPromoOpen && !isInstalled && !isStandaloneDisplay}
         onInstall={() => {
           dismissInstallPromo();
           void handleInstallApp();
@@ -8664,6 +8879,7 @@ export default function App() {
         onSignInGoogleCloud={() => handleSignInGoogleCloud()}
         onSignInEmailCloud={(email, password, mode) => handleSignInEmailCloud(email, password, mode)}
         onResetPasswordCloud={handleResetPasswordCloud}
+        isStandaloneOffline={IS_STANDALONE_OFFLINE}
       />
     </div>
   );

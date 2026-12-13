@@ -3,6 +3,7 @@ import {
   Check,
   Cloud,
   CloudOff,
+  HardDrive,
   Loader2,
   Mail,
   Sparkles,
@@ -12,6 +13,7 @@ import {
 import { FormEvent, useEffect, useState } from 'react';
 import { PALETTES, VIZ_MODES } from '../constants/visualizer';
 import { useI18n } from '../i18n/I18nContext';
+import { getOfflineMessages } from '../i18n/offlineMessages';
 import { getPresetMessages } from '../i18n/presetMessages';
 import { OrbPresetConfig, ScenePreset } from '../types/audio';
 import { CloudUserInfo, MAX_SCENE_PRESET_NAME_LENGTH } from '../utils/firebaseCloud';
@@ -41,6 +43,7 @@ interface ScenePresetsModalProps {
     mode: 'signin' | 'register'
   ) => Promise<{ ok: boolean; errorMsg?: string }>;
   onResetPasswordCloud: (email: string) => Promise<{ ok: boolean; errorMsg?: string }>;
+  isStandaloneOffline?: boolean;
 }
 
 export function ScenePresetsModal({
@@ -63,9 +66,11 @@ export function ScenePresetsModal({
   onSignInGoogleCloud,
   onSignInEmailCloud,
   onResetPasswordCloud,
+  isStandaloneOffline = false,
 }: ScenePresetsModalProps) {
   const { lang } = useI18n();
   const presetT = getPresetMessages(lang);
+  const offlineT = getOfflineMessages(lang);
 
   const [nameInput, setNameInput] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -213,7 +218,12 @@ export function ScenePresetsModal({
         </div>
 
         {/* Account Status / Quick Inline Auth */}
-        {cloudUser ? (
+        {isStandaloneOffline ? (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-gray-300 shrink-0">
+            <HardDrive className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+            <span className="truncate">{offlineT.standaloneLocalPresetsHint}</span>
+          </div>
+        ) : cloudUser ? (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/20 text-[11px] text-emerald-200 shrink-0">
             <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="truncate">

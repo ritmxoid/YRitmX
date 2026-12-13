@@ -7,10 +7,13 @@ import {
   Eye,
   FolderOpen,
   Globe,
+  HardDriveDownload,
   HelpCircle,
   ImagePlus,
   Layers,
   ListMusic,
+  Loader2,
+  Lock,
   Maximize2,
   Minimize2,
   Share,
@@ -29,6 +32,7 @@ import {
 } from '../constants/visualizer';
 import { useI18n } from '../i18n/I18nContext';
 import { getHelpMessages } from '../i18n/helpMessages';
+import { getOfflineMessages } from '../i18n/offlineMessages';
 import { getStudioMessages } from '../i18n/studioMessages';
 import { SUPPORTED_LANGUAGES } from '../i18n/translations';
 import { PlaylistSortField, PlaylistSortMode, SourceTab, Track } from '../types/audio';
@@ -63,6 +67,9 @@ interface MobileMenuModalProps {
   onToggleUI: () => void;
   onToggleFullscreen: () => void;
   onInstallApp: () => void;
+  isStandaloneOffline?: boolean;
+  isDownloadingOfflineHtml?: boolean;
+  onDownloadOfflineHtml?: () => void;
 }
 
 export function MobileMenuModal({
@@ -93,10 +100,14 @@ export function MobileMenuModal({
   onToggleUI,
   onToggleFullscreen,
   onInstallApp,
+  isStandaloneOffline = false,
+  isDownloadingOfflineHtml = false,
+  onDownloadOfflineHtml,
 }: MobileMenuModalProps) {
   const { t, lang, setLang } = useI18n();
   const studioT = getStudioMessages(lang);
   const helpT = getHelpMessages(lang);
+  const offlineT = getOfflineMessages(lang);
   const [isLangOpen, setIsLangOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -208,14 +219,25 @@ export function MobileMenuModal({
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
+              disabled={isStandaloneOffline}
+              title={isStandaloneOffline ? offlineT.networkLockedShort : undefined}
               onClick={() => {
+                if (isStandaloneOffline) return;
                 onClose();
                 onOpenSources('audius');
               }}
-              className="py-2.5 px-2 rounded-xl bg-sky-600/20 text-sky-300 border border-sky-500/30 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+              className={`py-2.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1 ${
+                isStandaloneOffline
+                  ? 'bg-white/[0.03] text-gray-500 border-white/10 opacity-50 cursor-not-allowed'
+                  : 'bg-sky-600/20 text-sky-300 border-sky-500/30 cursor-pointer'
+              }`}
             >
-              <Cloud className="w-3.5 h-3.5" />
-              <span>{t.tabAudius}</span>
+              {isStandaloneOffline ? (
+                <Lock className="w-3 h-3 shrink-0" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="truncate">{t.tabAudius}</span>
             </button>
             <button
               type="button"
@@ -225,18 +247,29 @@ export function MobileMenuModal({
               }}
               className="py-2.5 px-2 rounded-xl bg-purple-600/20 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
             >
-              <FolderOpen className="w-3.5 h-3.5" />
-              <span>{t.shortFolder}</span>
+              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t.shortFolder}</span>
             </button>
             <button
               type="button"
+              disabled={isStandaloneOffline}
+              title={isStandaloneOffline ? offlineT.networkLockedShort : undefined}
               onClick={() => {
+                if (isStandaloneOffline) return;
                 onClose();
                 onOpenSources('url');
               }}
-              className="py-2.5 px-2 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+              className={`py-2.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1 ${
+                isStandaloneOffline
+                  ? 'bg-white/[0.03] text-gray-500 border-white/10 opacity-50 cursor-not-allowed'
+                  : 'bg-emerald-600/20 text-emerald-300 border-emerald-500/30 cursor-pointer'
+              }`}
             >
-              <Globe className="w-3.5 h-3.5" />
+              {isStandaloneOffline ? (
+                <Lock className="w-3 h-3 shrink-0" />
+              ) : (
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+              )}
               <span>URL</span>
             </button>
           </div>
@@ -446,30 +479,64 @@ export function MobileMenuModal({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onInstallApp();
-            }}
-            className={`w-full py-3 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${
-              isAppInstalled
-                ? 'bg-emerald-600/15 border-emerald-500/30 text-emerald-300'
-                : 'bg-gradient-to-r from-purple-600/30 via-fuchsia-600/25 to-sky-600/30 border-purple-400/40 text-white hover:from-purple-600/40 hover:to-sky-600/40'
-            }`}
-          >
-            {isAppInstalled ? (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{t.appInstalledBtn}</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-4 h-4 text-purple-300" />
-                <span>{t.installAppBtn}</span>
-              </>
-            )}
-          </button>
+          {!isStandaloneOffline && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onInstallApp();
+              }}
+              className={`w-full py-3 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${
+                isAppInstalled
+                  ? 'bg-emerald-600/15 border-emerald-500/30 text-emerald-300'
+                  : 'bg-gradient-to-r from-purple-600/30 via-fuchsia-600/25 to-sky-600/30 border-purple-400/40 text-white hover:from-purple-600/40 hover:to-sky-600/40'
+              }`}
+            >
+              {isAppInstalled ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{t.appInstalledBtn}</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4 text-purple-300" />
+                  <span>{t.installAppBtn}</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {!isStandaloneOffline && onDownloadOfflineHtml && (
+            <button
+              type="button"
+              disabled={isDownloadingOfflineHtml}
+              onClick={() => onDownloadOfflineHtml()}
+              className="w-full py-2.5 px-3 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.09] disabled:opacity-60 text-gray-200 transition flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              {isDownloadingOfflineHtml ? (
+                <Loader2 className="w-4 h-4 text-emerald-300 animate-spin shrink-0" />
+              ) : (
+                <HardDriveDownload className="w-4 h-4 text-emerald-300 shrink-0" />
+              )}
+              <span className="flex flex-col items-start min-w-0 text-left">
+                <span className="text-xs font-semibold leading-tight text-white truncate">
+                  {isDownloadingOfflineHtml
+                    ? offlineT.downloadingOfflineHtmlBtn
+                    : offlineT.downloadOfflineHtmlBtn}
+                </span>
+                <span className="text-[10px] leading-tight text-gray-400 truncate">
+                  {offlineT.downloadOfflineHtmlSub}
+                </span>
+              </span>
+            </button>
+          )}
+
+          {isStandaloneOffline && (
+            <div className="w-full py-2 px-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-[11px] font-semibold text-emerald-200 flex items-center justify-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>{offlineT.standaloneBadge}</span>
+            </div>
+          )}
 
           <div className="pt-0.5 text-center flex flex-col items-center">
             <a

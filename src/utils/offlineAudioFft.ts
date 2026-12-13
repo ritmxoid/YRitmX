@@ -97,6 +97,16 @@ export async function decodeAndApplyEqAudio(
   }
   await decodeCtx.close().catch(() => {});
 
+  const isFlatEq = eqGains.every((g) => Math.abs(g) < 0.01);
+  const isUnityGain = !isMuted && Math.abs(volume - 1) < 0.01;
+  if (isFlatEq && isUnityGain) {
+    return {
+      buffer: decoded,
+      durationSec: decoded.duration,
+      hasAudio: true,
+    };
+  }
+
   const durationSec = decoded.duration;
   const channels = Math.max(1, Math.min(2, decoded.numberOfChannels));
   const sampleRate = decoded.sampleRate || 44100;
@@ -130,6 +140,12 @@ export async function decodeAndApplyEqAudio(
 
   srcNode.start(0);
   const rendered = await offline.startRendering();
+  try {
+    srcNode.disconnect();
+    srcNode.buffer = null;
+  } catch {
+    // ignore cleanup
+  }
   return {
     buffer: rendered,
     durationSec: rendered.duration,
@@ -148,6 +164,16 @@ export function concatenateAudioSegments(
 ): AudioBuffer | null {
   const hasAnyAudio = segments.some((s) => s.buffer !== null);
   if (!hasAnyAudio) return null;
+
+  // Fast path: reuse single track AudioBuffer directly without duplicating hundreds of MB in RAM
+  if (
+    segments.length === 1 &&
+    segments[0].buffer &&
+    !segments[0].loop &&
+    Math.abs(segments[0].durationSec - segments[0].buffer.duration) <= 1.0
+  ) {
+    return segments[0].buffer;
+  }
 
   const totalSec = segments.reduce((acc, s) => acc + Math.max(0, s.durationSec), 0);
   const totalFrames = Math.max(1, Math.ceil(totalSec * sampleRate));
@@ -256,7 +282,9 @@ export function mixLoopedOverlayAudio(
  * Produces 256 byte frequency bins and 256 byte time-domain samples at any time `tSec`.
  */
 export class OfflineAnalyserSampler {
-  private readonly monoSamples: Float32Array;
+  private readonly left: Float32Array;
+  private readonly right: Float32Array | null;
+  private readonly sampleCount: number;
   private readonly sampleRate: number;
   private readonly prevMag = new Float32Array(BIN_COUNT);
   private readonly real = new Float32Array(FFT_SIZE);
@@ -265,20 +293,9 @@ export class OfflineAnalyserSampler {
 
   constructor(buffer: AudioBuffer, fps = 30) {
     this.sampleRate = buffer.sampleRate;
-    const len = buffer.length;
-    const chCount = buffer.numberOfChannels;
-    const mono = new Float32Array(len);
-
-    if (chCount === 1) {
-      mono.set(buffer.getChannelData(0));
-    } else {
-      const left = buffer.getChannelData(0);
-      const right = buffer.getChannelData(1);
-      for (let i = 0; i < len; i++) {
-        mono[i] = (left[i] + right[i]) * 0.5;
-      }
-    }
-    this.monoSamples = mono;
+    this.sampleCount = buffer.length;
+    this.left = buffer.getChannelData(0);
+    this.right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null;
     // Scale temporal smoothing so 30 fps frame stepping retains exact 60 fps decay feel
     this.smoothingAlpha = Math.pow(SMOOTHING_AT_60FPS, 60 / Math.max(1, fps));
   }
@@ -286,19 +303,30 @@ export class OfflineAnalyserSampler {
   public sampleAt(timeSec: number, freqOut: Uint8Array, timeOut: Uint8Array): void {
     const centerSample = Math.floor(timeSec * this.sampleRate);
     const startSample = centerSample - FFT_SIZE;
-    const samples = this.monoSamples;
-    const totalLen = samples.length;
+    const left = this.left;
+    const right = this.right;
+    const totalLen = this.sampleCount;
 
     for (let i = 0; i < FFT_SIZE; i++) {
       const idx = startSample + i;
-      const sample = idx >= 0 && idx < totalLen ? samples[idx] : 0;
+      const sample =
+        idx >= 0 && idx < totalLen
+          ? right
+            ? (left[idx] + right[idx]) * 0.5
+            : left[idx]
+          : 0;
       const revIdx = BIT_REV[i];
       this.real[revIdx] = sample * BLACKMAN_WIN[i];
       this.imag[revIdx] = 0;
 
       if (i < BIN_COUNT) {
         const waveIdx = centerSample - BIN_COUNT + i;
-        const wSample = waveIdx >= 0 && waveIdx < totalLen ? samples[waveIdx] : 0;
+        const wSample =
+          waveIdx >= 0 && waveIdx < totalLen
+            ? right
+              ? (left[waveIdx] + right[waveIdx]) * 0.5
+              : left[waveIdx]
+            : 0;
         timeOut[i] = Math.max(0, Math.min(255, Math.round(128 + wSample * 128)));
       }
     }
