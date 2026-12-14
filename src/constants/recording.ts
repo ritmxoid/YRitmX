@@ -1,4 +1,10 @@
-import { RecordAspectRatio, RecordQualityPreset } from '../types/audio';
+import {
+  RecordAspectRatio,
+  RecordCompressionLevel,
+  RecordQualityPreset,
+} from '../types/audio';
+
+export type RecordingSpeedPreset = 'medium' | 'fast' | 'veryfast';
 
 export interface RecordingDimensions {
   exportWidth: number;
@@ -8,7 +14,13 @@ export interface RecordingDimensions {
   bitrate: number;
   offlineBitrate: number;
   offlineFps: number;
+  gopFrames: number;
   audioBitrate: number;
+  crf: number;
+  preset: RecordingSpeedPreset;
+  videoCodec: string;
+  pixelFormat: 'yuv420p';
+  fastStart: boolean;
 }
 
 export const RECORD_ASPECT_OPTIONS: RecordAspectRatio[] = ['9:16', '1:1', '16:9'];
@@ -23,19 +35,33 @@ export const RECORD_QUALITY_OPTIONS: Array<{
   { id: '1080p', shortLabel: '1080 px', pxValue: 1080 },
 ];
 
-const BITRATE_BY_QUALITY: Record<RecordQualityPreset, number> = {
-  '480p': 2_500_000,
-  '720p': 5_000_000,
-  '1080p': 8_500_000,
+export const RECORD_COMPRESSION_OPTIONS: Array<{
+  id: RecordCompressionLevel;
+  crf: number;
+  preset: RecordingSpeedPreset;
+  audioBitrate: number;
+}> = [
+  { id: 'max', crf: 20, preset: 'medium', audioBitrate: 256_000 },
+  { id: 'normal', crf: 23, preset: 'fast', audioBitrate: 192_000 },
+  { id: 'min', crf: 26, preset: 'veryfast', audioBitrate: 128_000 },
+];
+
+const VIDEO_BITRATE_BY_MATRIX: Record<
+  RecordQualityPreset,
+  Record<RecordCompressionLevel, number>
+> = {
+  '480p': { max: 2_800_000, normal: 1_800_000, min: 1_000_000 },
+  '720p': { max: 5_500_000, normal: 3_500_000, min: 1_900_000 },
+  '1080p': { max: 8_500_000, normal: 5_500_000, min: 3_000_000 },
 };
 
-const OFFLINE_PRESET_BY_QUALITY: Record<
-  RecordQualityPreset,
-  { bitrate: number; fps: number; audioBitrate: number }
+const COMPRESSION_SPEC_BY_LEVEL: Record<
+  RecordCompressionLevel,
+  { crf: number; preset: RecordingSpeedPreset; audioBitrate: number }
 > = {
-  '480p': { bitrate: 3_500_000, fps: 30, audioBitrate: 128_000 },
-  '720p': { bitrate: 6_500_000, fps: 30, audioBitrate: 192_000 },
-  '1080p': { bitrate: 12_000_000, fps: 60, audioBitrate: 320_000 },
+  max: { crf: 20, preset: 'medium', audioBitrate: 256_000 },
+  normal: { crf: 23, preset: 'fast', audioBitrate: 192_000 },
+  min: { crf: 26, preset: 'veryfast', audioBitrate: 128_000 },
 };
 
 const LOGICAL_BY_ASPECT: Record<RecordAspectRatio, { w: number; h: number }> = {
@@ -64,19 +90,29 @@ const EXPORT_DIMS: Record<RecordAspectRatio, Record<RecordQualityPreset, [number
 
 export function getRecordingDimensions(
   aspect: RecordAspectRatio,
-  quality: RecordQualityPreset
+  quality: RecordQualityPreset,
+  compression: RecordCompressionLevel = 'normal'
 ): RecordingDimensions {
   const [exportWidth, exportHeight] = EXPORT_DIMS[aspect][quality];
   const logical = LOGICAL_BY_ASPECT[aspect];
-  const offline = OFFLINE_PRESET_BY_QUALITY[quality];
+  const videoBitrate =
+    VIDEO_BITRATE_BY_MATRIX[quality]?.[compression] ?? VIDEO_BITRATE_BY_MATRIX['720p'].normal;
+  const spec = COMPRESSION_SPEC_BY_LEVEL[compression] ?? COMPRESSION_SPEC_BY_LEVEL.normal;
   return {
     exportWidth,
     exportHeight,
     logicalWidth: logical.w,
     logicalHeight: logical.h,
-    bitrate: BITRATE_BY_QUALITY[quality],
-    offlineBitrate: offline.bitrate,
-    offlineFps: offline.fps,
-    audioBitrate: offline.audioBitrate,
+    bitrate: videoBitrate,
+    offlineBitrate: videoBitrate,
+    offlineFps: 30,
+    gopFrames: 60,
+    audioBitrate: spec.audioBitrate,
+    crf: spec.crf,
+    preset: spec.preset,
+    // H.264 High Profile Level 4.2 (avc1.64002a), yuv420p, +faststart
+    videoCodec: 'avc1.64002a',
+    pixelFormat: 'yuv420p',
+    fastStart: true,
   };
 }

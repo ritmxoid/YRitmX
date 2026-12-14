@@ -1,6 +1,7 @@
 export type MediaKind = 'audio' | 'video' | 'image';
 export type RecordAspectRatio = '9:16' | '1:1' | '16:9';
 export type RecordQualityPreset = '480p' | '720p' | '1080p';
+export type RecordCompressionLevel = 'max' | 'normal' | 'min';
 export type RecordRenderMode = 'live' | 'offline';
 export type StageMediaDisplayMode = 'frame' | 'backdrop';
 export type FrameMotionMode = 'static' | 'floating';

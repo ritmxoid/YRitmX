@@ -29,6 +29,7 @@ import {
   FrameMotionMode,
   FrameRotationTarget,
   RecordAspectRatio,
+  RecordCompressionLevel,
   RecordQualityPreset,
   StageBgAudio,
   StageMediaItem,
@@ -69,6 +70,7 @@ export interface OfflineExportOptions {
   imageSlideDurationSec: number;
   aspect: RecordAspectRatio;
   quality: RecordQualityPreset;
+  compression?: RecordCompressionLevel;
   vizMode: number;
   paletteIndex: number;
   visualDna: VisualDNA;
@@ -129,7 +131,7 @@ const PROGRESS_INTERVAL_MS = 90;
 const PREVIEW_INTERVAL_MS = 120;
 const YIELD_INTERVAL_MS = 40;
 const NATIVE_AAC_SAFE_BITRATE = 192_000;
-const STREAM_CHUNK_SIZE = 8 * 1024 * 1024;
+const STREAM_CHUNK_SIZE = 16 * 1024 * 1024;
 const STREAM_EXPORT_THRESHOLD_BYTES = 64 * 1024 * 1024;
 const OPFS_EXPORT_THRESHOLD_BYTES = 180 * 1024 * 1024;
 const OPFS_TEMP_PREFIX = 'yritmx-export-';
@@ -139,10 +141,11 @@ export const DIRECT_FILE_THRESHOLD_BYTES = 180 * 1024 * 1024;
 export function estimateOfflineOutputBytes(
   durationSec: number,
   aspect: RecordAspectRatio,
-  quality: RecordQualityPreset
+  quality: RecordQualityPreset,
+  compression: RecordCompressionLevel = 'normal'
 ): number {
   if (!Number.isFinite(durationSec) || durationSec <= 0) return 0;
-  const dims = getRecordingDimensions(aspect, quality);
+  const dims = getRecordingDimensions(aspect, quality, compression);
   return Math.round(((dims.offlineBitrate + dims.audioBitrate) / 8) * durationSec);
 }
 
@@ -486,29 +489,34 @@ export async function safeFixMp4(
   }
 }
 
-/** Resolves the highest supported H.264 WebCodecs framerate (falls back from 60fps to 30fps if needed). */
+/** Resolves supported H.264 WebCodecs profile (High@4.2 first, fallback to default AVC) at 30fps. */
 export async function resolveOfflineVideoCapability(
   aspect: RecordAspectRatio,
-  quality: RecordQualityPreset
-): Promise<{ supported: boolean; fps: number }> {
+  quality: RecordQualityPreset,
+  compression: RecordCompressionLevel = 'normal'
+): Promise<{ supported: boolean; fps: number; fullCodecString?: string }> {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
     return { supported: false, fps: 30 };
   }
-  const dims = getRecordingDimensions(aspect, quality);
-  const candidates = dims.offlineFps > 30 ? [dims.offlineFps, 30] : [dims.offlineFps];
-  for (const fps of candidates) {
-    try {
-      const ok = await canEncodeVideo('avc', {
-        width: dims.exportWidth,
-        height: dims.exportHeight,
-        frameRate: fps,
-        quality: new Quality({ bitrate: dims.offlineBitrate }),
-      });
-      if (ok) {
-        return { supported: true, fps };
+  const dims = getRecordingDimensions(aspect, quality, compression);
+  const fpsCandidates = dims.offlineFps > 30 ? [dims.offlineFps, 30] : [dims.offlineFps];
+  const codecCandidates: Array<string | undefined> = [dims.videoCodec, undefined];
+  for (const fps of fpsCandidates) {
+    for (const fullCodecString of codecCandidates) {
+      try {
+        const ok = await canEncodeVideo('avc', {
+          width: dims.exportWidth,
+          height: dims.exportHeight,
+          frameRate: fps,
+          quality: new Quality({ bitrate: dims.offlineBitrate }),
+          ...(fullCodecString ? { fullCodecString } : {}),
+        });
+        if (ok) {
+          return { supported: true, fps, fullCodecString };
+        }
+      } catch {
+        // try lower candidate
       }
-    } catch {
-      // try lower candidate
     }
   }
   return { supported: false, fps: 30 };
@@ -789,6 +797,7 @@ export async function exportStudioVideoOffline(
     imageSlideDurationSec,
     aspect,
     quality,
+    compression = 'normal',
     vizMode,
     paletteIndex,
     visualDna,
@@ -820,8 +829,8 @@ export async function exportStudioVideoOffline(
     onAbortDirectFile,
   } = options;
 
-  const dims = getRecordingDimensions(aspect, quality);
-  const cap = await resolveOfflineVideoCapability(aspect, quality);
+  const dims = getRecordingDimensions(aspect, quality, compression);
+  const cap = await resolveOfflineVideoCapability(aspect, quality, compression);
   if (!cap.supported) {
     throw new Error('Offline WebCodecs H.264 encoding is not supported in this browser.');
   }
@@ -1117,11 +1126,18 @@ export async function exportStudioVideoOffline(
     renderCtx.imageSmoothingQuality = 'high';
 
     await purgeStaleOpfsTempExports();
-    const estimatedBytes = estimateOfflineOutputBytes(exportDuration, aspect, quality);
+    const estimatedBytes = estimateOfflineOutputBytes(
+      exportDuration,
+      aspect,
+      quality,
+      compression
+    );
+
+    const useReserveFastStart = Boolean(directFileWritable);
 
     if (directFileWritable) {
       output = new Output({
-        format: new Mp4OutputFormat({ fastStart: false }),
+        format: new Mp4OutputFormat({ fastStart: 'reserve' }),
         target: new StreamTarget(directFileWritable as unknown as WritableStream<StreamTargetChunk>, {
           chunked: true,
           chunkSize: STREAM_CHUNK_SIZE,
@@ -1133,7 +1149,7 @@ export async function exportStudioVideoOffline(
       }
       if (opfsTarget) {
         output = new Output({
-          format: new Mp4OutputFormat({ fastStart: false }),
+          format: new Mp4OutputFormat({ fastStart: 'reserve' }),
           target: new StreamTarget(
             opfsTarget.writable as unknown as WritableStream<StreamTargetChunk>,
             {
@@ -1145,7 +1161,7 @@ export async function exportStudioVideoOffline(
       } else if (estimatedBytes >= STREAM_EXPORT_THRESHOLD_BYTES) {
         chunkedBlobSink = createChunkedBlobSink(STREAM_CHUNK_SIZE);
         output = new Output({
-          format: new Mp4OutputFormat({ fastStart: false }),
+          format: new Mp4OutputFormat({ fastStart: 'reserve' }),
           target: new StreamTarget(chunkedBlobSink.writable, { chunked: false }),
         });
       } else {
@@ -1157,12 +1173,29 @@ export async function exportStudioVideoOffline(
       }
     }
 
+    const useReservedMoov = useReserveFastStart || Boolean(opfsTarget) || Boolean(chunkedBlobSink);
+    const maxVideoPackets = Math.max(128, Math.ceil(totalFrames * 1.35) + 128);
+    const maxAudioPackets = soundtrack
+      ? Math.max(
+          256,
+          Math.ceil(
+            (soundtrack.length || Math.ceil(exportDuration * soundtrack.sampleRate)) / 512
+          ) + 256
+        )
+      : 0;
+
     const videoSource = new CanvasSource(renderCanvas, {
       codec: 'avc',
+      ...(cap.fullCodecString ? { fullCodecString: cap.fullCodecString } : {}),
       quality: new Quality({ bitrate: dims.offlineBitrate }),
+      keyFrameInterval: dims.gopFrames / fps,
       latencyMode: 'quality',
+      alpha: 'discard',
     });
-    output.addVideoTrack(videoSource, { frameRate: fps });
+    output.addVideoTrack(
+      videoSource,
+      useReservedMoov ? { frameRate: fps, maximumPacketCount: maxVideoPackets } : { frameRate: fps }
+    );
 
     let audioSource: AudioBufferSource | null = null;
     if (soundtrack) {
@@ -1171,7 +1204,10 @@ export async function exportStudioVideoOffline(
         codec: 'aac',
         quality: new Quality({ bitrate: audioBitrate }),
       });
-      output.addAudioTrack(audioSource);
+      output.addAudioTrack(
+        audioSource,
+        useReservedMoov ? { maximumPacketCount: maxAudioPackets } : undefined
+      );
     }
 
     await output.start();

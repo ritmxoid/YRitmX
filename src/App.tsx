@@ -80,6 +80,7 @@ import {
   PlaylistSortField,
   PlaylistSortMode,
   RecordAspectRatio,
+  RecordCompressionLevel,
   RecordQualityPreset,
   RecordRenderMode,
   SavedFolderEntry,
@@ -187,6 +188,7 @@ const STORAGE_CAPTIONS_KEY = 'yritmx_orb_captions';
 const STORAGE_ORBS_KEY = 'yritmx_show_orbs';
 const STORAGE_INSTALL_PROMO_KEY = 'yritmx_install_promo_seen';
 const STORAGE_RECORD_RENDER_MODE_KEY = 'yritmx_record_render_mode_v2';
+const STORAGE_RECORD_COMPRESSION_KEY = 'yritmx_record_compression_v1';
 const STORAGE_CAROUSEL_MODE_KEY = 'yritmx_carousel_mode';
 const STORAGE_CAROUSEL_INTERVAL_KEY = 'yritmx_carousel_interval_sec';
 const STORAGE_STAGE_MEDIA_INTERVAL_KEY = 'yritmx_stage_media_interval_sec';
@@ -620,6 +622,14 @@ export default function App() {
     typeof window !== 'undefined' && window.innerHeight >= window.innerWidth ? '9:16' : '16:9'
   );
   const [recordQuality, setRecordQuality] = useState<RecordQualityPreset>('720p');
+  const [recordCompression, setRecordCompression] = useState<RecordCompressionLevel>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_RECORD_COMPRESSION_KEY);
+      return saved === 'max' || saved === 'min' || saved === 'normal' ? saved : 'normal';
+    } catch {
+      return 'normal';
+    }
+  });
   const [recordRenderMode, setRecordRenderMode] = useState<RecordRenderMode>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_RECORD_RENDER_MODE_KEY);
@@ -4172,7 +4182,7 @@ export default function App() {
     }
 
     try {
-      const recDims = getRecordingDimensions(recordAspect, recordQuality);
+      const recDims = getRecordingDimensions(recordAspect, recordQuality, recordCompression);
       if (canvas.width !== recDims.exportWidth || canvas.height !== recDims.exportHeight) {
         canvas.width = recDims.exportWidth;
         canvas.height = recDims.exportHeight;
@@ -4197,6 +4207,7 @@ export default function App() {
       ]);
 
       const mimeCandidates = [
+        'video/mp4; codecs="avc1.64002A, mp4a.40.2"',
         'video/mp4; codecs="avc1.42E01E, mp4a.40.2"',
         'video/mp4',
         'video/webm; codecs=vp9,opus',
@@ -4211,11 +4222,11 @@ export default function App() {
           ? {
               mimeType: chosenMime,
               videoBitsPerSecond: recDims.bitrate,
-              audioBitsPerSecond: 192_000,
+              audioBitsPerSecond: recDims.audioBitrate,
             }
           : {
               videoBitsPerSecond: recDims.bitrate,
-              audioBitsPerSecond: 192_000,
+              audioBitsPerSecond: recDims.audioBitrate,
             }
       );
 
@@ -4264,6 +4275,7 @@ export default function App() {
               studio_mode: isStudioModeRef.current,
               aspect: recordAspect,
               quality: recordQuality,
+              compression: recordCompression,
             });
           })();
         }
@@ -4319,6 +4331,7 @@ export default function App() {
         studio_mode: isStudioMode,
         aspect: recordAspect,
         quality: recordQuality,
+        compression: recordCompression,
       });
     } catch {
       mediaRecorderRef.current = null;
@@ -4332,6 +4345,7 @@ export default function App() {
     handleTriggerDemo,
     isStudioMode,
     recordAspect,
+    recordCompression,
     recordQuality,
     showToast,
     studioT,
@@ -4375,7 +4389,12 @@ export default function App() {
         }
       }
     }
-    const estimatedBytes = estimateOfflineOutputBytes(estDurationSec, recordAspect, recordQuality);
+    const estimatedBytes = estimateOfflineOutputBytes(
+      estDurationSec,
+      recordAspect,
+      recordQuality,
+      recordCompression
+    );
 
     let directFileWritable: FileSystemWritableFileStream | null = null;
     let directFileHandle: FileSystemFileHandle | null = null;
@@ -4427,7 +4446,11 @@ export default function App() {
       }
     };
 
-    const cap = await resolveOfflineVideoCapability(recordAspect, recordQuality);
+    const cap = await resolveOfflineVideoCapability(
+      recordAspect,
+      recordQuality,
+      recordCompression
+    );
     if (!cap.supported) {
       await abortDirectFile();
       showToast(studioT.offlineUnsupportedFallbackToast, 'info');
@@ -4481,6 +4504,7 @@ export default function App() {
       studio_mode: isStudioModeRef.current,
       aspect: recordAspect,
       quality: recordQuality,
+      compression: recordCompression,
     });
 
     try {
@@ -4494,6 +4518,7 @@ export default function App() {
         imageSlideDurationSec: IMAGE_SLIDE_DURATION_SEC,
         aspect: recordAspect,
         quality: recordQuality,
+        compression: recordCompression,
         vizMode,
         paletteIndex,
         visualDna,
@@ -4559,6 +4584,7 @@ export default function App() {
         studio_mode: isStudioModeRef.current,
         aspect: recordAspect,
         quality: recordQuality,
+        compression: recordCompression,
       });
     } catch (err) {
       if (isExportAbortError(err)) {
@@ -4590,6 +4616,7 @@ export default function App() {
     mixEnabled,
     paletteIndex,
     recordAspect,
+    recordCompression,
     recordQuality,
     showCoverCaption,
     showOrbs,
@@ -7319,6 +7346,7 @@ export default function App() {
         <StudioRecordBar
           aspect={recordAspect}
           quality={recordQuality}
+          compression={recordCompression}
           renderMode={recordRenderMode}
           uiVisible={uiVisible}
           isRecording={isRecording}
@@ -7336,7 +7364,7 @@ export default function App() {
           }
           onChangeAspect={(next) => {
             setRecordAspect(next);
-            const dims = getRecordingDimensions(next, recordQuality);
+            const dims = getRecordingDimensions(next, recordQuality, recordCompression);
             showToast(
               studioT.aspectChangedToast(next, `${dims.exportWidth}×${dims.exportHeight}`),
               'info'
@@ -7344,12 +7372,26 @@ export default function App() {
           }}
           onChangeQuality={(next) => {
             setRecordQuality(next);
-            const dims = getRecordingDimensions(recordAspect, next);
+            const dims = getRecordingDimensions(recordAspect, next, recordCompression);
             const pxText = next.replace('p', ' px');
             showToast(
               studioT.qualityChangedToast(pxText, `${dims.exportWidth}×${dims.exportHeight}`),
               'info'
             );
+          }}
+          onChangeCompression={(next) => {
+            setRecordCompression(next);
+            try {
+              localStorage.setItem(STORAGE_RECORD_COMPRESSION_KEY, next);
+            } catch {
+              // ignore
+            }
+            const labelMap: Record<RecordCompressionLevel, string> = {
+              max: studioT.compressionMaxLabel,
+              normal: studioT.compressionNormalLabel,
+              min: studioT.compressionMinLabel,
+            };
+            showToast(studioT.compressionChangedToast(labelMap[next]), 'info');
           }}
           onChangeRenderMode={(next) => {
             if (
