@@ -463,11 +463,22 @@ export function renderOrbFxFrame(params: RenderOrbFxParams): void {
     : 0.4;
 
   // Populate base contour vertices in local rotated frame (supporting anisotropic rxFrame/ryFrame)
+  const maxOrbBin = Math.min(38, Math.max(2, freqBuf.length - 2));
   for (let k = 0; k < CONTOUR_SEGMENTS; k++) {
     const ang = (k / CONTOUR_SEGMENTS) * Math.PI * 2;
-    const sym = k <= CONTOUR_SEGMENTS / 2 ? k : CONTOUR_SEGMENTS - k;
-    const binIdx = 2 + ((sym + orbIndex * 3) % 36);
-    const binVal = playing ? freqBuf[binIdx] / 255 : 0;
+    let binVal = 0;
+    if (playing && freqBuf.length > 2) {
+      // Periodic cosine-mirrored sampling avoids modulo wrap cliffs for any orbIndex
+      const specU = 0.5 - 0.5 * Math.cos(ang + orbIndex * 0.72);
+      const fIdx = 2 + specU * (maxOrbBin - 2);
+      const b0 = Math.floor(fIdx);
+      const b1 = Math.min(maxOrbBin, b0 + 1);
+      const frac = fIdx - b0;
+      const interp = freqBuf[b0] * (1 - frac) + freqBuf[b1] * frac;
+      const prevB = Math.max(0, b0 - 1);
+      const nextB = Math.min(maxOrbBin, b1 + 1);
+      binVal = (freqBuf[prevB] * 0.22 + interp * 0.56 + freqBuf[nextB] * 0.22) / 255;
+    }
 
     const harmonicWave =
       Math.sin(ang * 7 + phase * 6.8 + orbIndex * 1.3) * 0.55 +

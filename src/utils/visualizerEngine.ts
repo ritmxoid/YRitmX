@@ -993,6 +993,10 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const layers = Math.max(3, Math.floor(5 * densityScale));
+      const pts = 96;
+      const maxSpecBin = Math.min(56, Math.max(1, freqData.length - 2));
+      const ringXs = new Float32Array(pts);
+      const ringYs = new Float32Array(pts);
       for (let l = 0; l < layers; l++) {
         const r = coverRadius * (1.06 + l * 0.14) + smoothBass * (18 + l * 10) * dyn;
         const grad = ctx.createRadialGradient(anchorX, anchorY, r * 0.85, anchorX, anchorY, r * 1.18);
@@ -1004,19 +1008,38 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
         ctx.arc(anchorX, anchorY, r * 1.18, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = colorAt(l, (0.72 - l * 0.12) * glow, 25, 12);
-        ctx.lineWidth = (3.0 - l * 0.45) * glow;
-        ctx.beginPath();
-        const pts = 84;
-        for (let i = 0; i <= pts; i++) {
+        const binShift = -phase * 0.14 * dir + l * 0.52;
+        for (let i = 0; i < pts; i++) {
           const a = (i / pts) * Math.PI * 2;
-          const bin = freqData[(i * 2) % 128] / 255;
+          // Mirror spectrum smoothly via cosine so a=0 and a=2π match in value and slope with no wrap seam
+          const specU = 0.5 - 0.5 * Math.cos(a + binShift);
+          const fIdx = specU * maxSpecBin;
+          const b0 = Math.floor(fIdx);
+          const b1 = Math.min(maxSpecBin, b0 + 1);
+          const frac = fIdx - b0;
+          const rawInterp = freqData[b0] * (1 - frac) + freqData[b1] * frac;
+          const prevBin = Math.max(0, b0 - 1);
+          const nextBin = Math.min(maxSpecBin, b1 + 1);
+          const bin =
+            (freqData[prevBin] * 0.22 + rawInterp * 0.56 + freqData[nextBin] * 0.22) / 255;
           const wobble = Math.sin(a * (3 + l) + phase * (1.6 + l * 0.25)) * (6 + bin * 26 * dyn);
           const rr = coverRadius * (1.05 + l * 0.11) + wobble + smoothBass * 18;
-          const px = anchorX + Math.cos(a) * rr;
-          const py = anchorY + Math.sin(a) * rr;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+          ringXs[i] = anchorX + Math.cos(a) * rr;
+          ringYs[i] = anchorY + Math.sin(a) * rr;
+        }
+
+        ctx.strokeStyle = colorAt(l, (0.72 - l * 0.12) * glow, 25, 12);
+        ctx.lineWidth = (3.0 - l * 0.45) * glow;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        const startMidX = (ringXs[pts - 1] + ringXs[0]) * 0.5;
+        const startMidY = (ringYs[pts - 1] + ringYs[0]) * 0.5;
+        ctx.moveTo(startMidX, startMidY);
+        for (let i = 0; i < pts; i++) {
+          const next = (i + 1) % pts;
+          const midX = (ringXs[i] + ringXs[next]) * 0.5;
+          const midY = (ringYs[i] + ringYs[next]) * 0.5;
+          ctx.quadraticCurveTo(ringXs[i], ringYs[i], midX, midY);
         }
         ctx.closePath();
         ctx.stroke();
