@@ -29,7 +29,7 @@ export function getStageMediaTransitionDurationSec(intervalSec: number): number 
 }
 
 // Ambient/backdrop layers that blend cleanly behind any foreground visualizer without clutter
-export const AMBIENT_MIX_POOL = [0, 4, 8, 9, 10, 11, 12, 13, 16, 19, 20, 22, 24, 26, 28, 29];
+export const AMBIENT_MIX_POOL = [0, 4, 8, 9, 10, 11, 12, 13, 16, 19, 20, 22, 24, 26, 28, 29, 30, 31, 32, 33, 34];
 
 export function pickRandomMixLayers(primaryMode: number, count: number): number[] {
   if (count <= 0) return [];
@@ -96,6 +96,11 @@ export const VIZ_MODES: VizModeConfig[] = [
   { id: 27, label: '28. Supernova Flash' },
   { id: 28, label: '29. Flowing Spectrum' },
   { id: 29, label: '30. Magic Hexagon' },
+  { id: 30, label: '31. Snowflake' },
+  { id: 31, label: '32. Cyberstorm' },
+  { id: 32, label: '33. Neural Network' },
+  { id: 33, label: '34. Singularity' },
+  { id: 34, label: '35. Magic Smoke' },
 ];
 
 export const PALETTES: PaletteConfig[] = [
