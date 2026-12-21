@@ -44,6 +44,11 @@ import {
 import { PlaylistItems } from './components/PlaylistItems';
 import { PlaylistSortControls } from './components/PlaylistSortControls';
 import { ScenePresetsModal } from './components/ScenePresetsModal';
+import {
+  MAX_PRESET_FILE_BYTES,
+  downloadScenePresetAsTextFile,
+  parseScenePresetFileText,
+} from './utils/scenePresetFile';
 import { SourcesModal } from './components/SourcesModal';
 import { StageMediaModal } from './components/StageMediaModal';
 import { StudioRecordBar } from './components/StudioRecordBar';
@@ -5773,6 +5778,69 @@ export default function App() {
     [presetT, showToast]
   );
 
+  const handleDownloadScenePreset = useCallback(
+    (preset: ScenePreset) => {
+      try {
+        downloadScenePresetAsTextFile(preset);
+        showToast(presetT.downloadedToast(preset.name), 'success');
+      } catch {
+        showToast(presetT.saveErrorToast, 'error');
+      }
+    },
+    [presetT, showToast]
+  );
+
+  const handleImportScenePresetFile = useCallback(
+    async (file: File) => {
+      if (file.size > MAX_PRESET_FILE_BYTES) {
+        showToast(presetT.importTooLargeToast, 'error');
+        return;
+      }
+      let text = '';
+      try {
+        text = await file.text();
+      } catch {
+        showToast(presetT.importErrorToast, 'error');
+        return;
+      }
+      const parsed = parseScenePresetFileText(text);
+      if (!parsed) {
+        showToast(presetT.importErrorToast, 'error');
+        return;
+      }
+
+      const nextList = [parsed, ...scenePresetsRef.current.filter((p) => p.id !== parsed.id)];
+      setScenePresets(nextList);
+      setActiveScenePresetId(parsed.id);
+      try {
+        localStorage.setItem(STORAGE_SCENE_PRESETS_KEY, JSON.stringify(nextList));
+      } catch {
+        // ignore storage errors
+      }
+
+      handleApplyScenePreset(parsed);
+      showToast(presetT.importedToast(parsed.name), 'success');
+
+      const activeUser = cloudUserRef.current;
+      if (activeUser) {
+        try {
+          const saved = await saveCloudScenePreset(activeUser.uid, parsed, { isNew: true });
+          const syncedList = [saved, ...scenePresetsRef.current.filter((p) => p.id !== saved.id)];
+          setScenePresets(syncedList);
+          setActiveScenePresetId(saved.id);
+          try {
+            localStorage.setItem(STORAGE_SCENE_PRESETS_KEY, JSON.stringify(syncedList));
+          } catch {
+            // ignore storage errors
+          }
+        } catch {
+          // keep locally saved imported preset
+        }
+      }
+    },
+    [handleApplyScenePreset, presetT, showToast]
+  );
+
   const handleDeleteScenePreset = useCallback(
     async (presetId: string) => {
       const target = scenePresetsRef.current.find((p) => p.id === presetId);
@@ -8917,6 +8985,8 @@ export default function App() {
         onClose={() => setIsScenePresetsOpen(false)}
         onSavePreset={handleSaveScenePreset}
         onApplyPreset={handleApplyScenePreset}
+        onDownloadPreset={handleDownloadScenePreset}
+        onImportPresetFile={handleImportScenePresetFile}
         onDeletePreset={handleDeleteScenePreset}
         onSignInGoogleCloud={() => handleSignInGoogleCloud()}
         onSignInEmailCloud={(email, password, mode) => handleSignInEmailCloud(email, password, mode)}

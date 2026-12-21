@@ -17,6 +17,9 @@ export interface PresetMessages {
   activeBadge: string;
   deleteTitle: string;
   deleteConfirmLabel: string;
+  downloadTitle: string;
+  uploadTitle: string;
+  uploadBtn: string;
   orbsCountLabel: (count: number) => string;
   mixOnLabel: string;
   carouselLabel: (sec: number) => string;
@@ -32,6 +35,10 @@ export interface PresetMessages {
   enterNameToast: string;
   saveErrorToast: string;
   deleteErrorToast: string;
+  downloadedToast: (name: string) => string;
+  importedToast: (name: string) => string;
+  importErrorToast: string;
+  importTooLargeToast: string;
   authModalTitle: string;
   authEmailPlaceholder: string;
   authPasswordPlaceholder: string;
@@ -61,6 +68,9 @@ const EN_PRESETS: PresetMessages = {
   activeBadge: 'Active',
   deleteTitle: 'Delete preset',
   deleteConfirmLabel: 'Delete?',
+  downloadTitle: 'Download settings (.txt)',
+  uploadTitle: 'Load preset from file (.txt)',
+  uploadBtn: 'Load file',
   orbsCountLabel: (count: number) => `${count} orbs`,
   mixOnLabel: 'Mix',
   carouselLabel: (sec: number) => `Carousel ${sec}s`,
@@ -76,6 +86,10 @@ const EN_PRESETS: PresetMessages = {
   enterNameToast: 'Enter a preset name',
   saveErrorToast: 'Could not save preset to cloud (saved locally)',
   deleteErrorToast: 'Could not delete preset from cloud',
+  downloadedToast: (name: string) => `Saved preset file: ${name}`,
+  importedToast: (name: string) => `Loaded preset: ${name}`,
+  importErrorToast: 'Invalid or corrupted preset file',
+  importTooLargeToast: 'Preset file is too large (max 512 KB)',
   authModalTitle: 'Sign in to YRitmX Account',
   authEmailPlaceholder: 'Email address',
   authPasswordPlaceholder: 'Password (min 6 chars)',
@@ -105,6 +119,9 @@ const RU_PRESETS: PresetMessages = {
   activeBadge: 'Активен',
   deleteTitle: 'Удалить шаблон',
   deleteConfirmLabel: 'Удалить?',
+  downloadTitle: 'Скачать настройки (.txt)',
+  uploadTitle: 'Загрузить шаблон из файла (.txt)',
+  uploadBtn: 'Загрузить',
   orbsCountLabel: (count: number) => `${count} сфер`,
   mixOnLabel: 'Микс',
   carouselLabel: (sec: number) => `Карусель ${sec}с`,
@@ -120,6 +137,10 @@ const RU_PRESETS: PresetMessages = {
   enterNameToast: 'Введите название шаблона',
   saveErrorToast: 'Не удалось сохранить в облако (сохранено локально)',
   deleteErrorToast: 'Не удалось удалить шаблон из облака',
+  downloadedToast: (name: string) => `Файл шаблона скачан: ${name}`,
+  importedToast: (name: string) => `Загружен шаблон: ${name}`,
+  importErrorToast: 'Неверный или повреждённый файл шаблона',
+  importTooLargeToast: 'Файл шаблона слишком большой (макс. 512 КБ)',
   authModalTitle: 'Вход в аккаунт YRitmX',
   authEmailPlaceholder: 'Ваш Email',
   authPasswordPlaceholder: 'Пароль (минимум 6 символов)',
@@ -149,6 +170,9 @@ const UK_PRESETS: PresetMessages = {
   activeBadge: 'Активний',
   deleteTitle: 'Видалити шаблон',
   deleteConfirmLabel: 'Видалити?',
+  downloadTitle: 'Завантажити налаштування (.txt)',
+  uploadTitle: 'Імпортувати шаблон із файлу (.txt)',
+  uploadBtn: 'Імпорт',
   orbsCountLabel: (count: number) => `${count} сфер`,
   mixOnLabel: 'Мікс',
   carouselLabel: (sec: number) => `Карусель ${sec}с`,
@@ -164,6 +188,10 @@ const UK_PRESETS: PresetMessages = {
   enterNameToast: 'Введіть назву шаблону',
   saveErrorToast: 'Не вдалося зберегти в хмару (збережено локально)',
   deleteErrorToast: 'Не вдалося видалити шаблон із хмари',
+  downloadedToast: (name: string) => `Файл шаблону збережено: ${name}`,
+  importedToast: (name: string) => `Імпортовано шаблон: ${name}`,
+  importErrorToast: 'Невірний або пошкоджений файл шаблону',
+  importTooLargeToast: 'Файл шаблону завеликий (макс. 512 КБ)',
   authModalTitle: 'Вхід до акаунту YRitmX',
   authEmailPlaceholder: 'Ваш Email',
   authPasswordPlaceholder: 'Пароль (мінімум 6 символів)',

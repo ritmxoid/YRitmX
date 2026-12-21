@@ -24,7 +24,7 @@ const reloadForNewVersion = () => {
   window.location.reload();
 };
 
-if (!IS_STANDALONE_OFFLINE) {
+if (!IS_STANDALONE_OFFLINE && !import.meta.env.DEV) {
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -72,6 +72,22 @@ if (!IS_STANDALONE_OFFLINE) {
       });
     },
   });
+} else if (!IS_STANDALONE_OFFLINE && import.meta.env.DEV) {
+  // Self-heal browsers that previously cached a stale Vite dev-sw.js service worker
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.getRegistrations().then((regs) => {
+      for (const reg of regs) {
+        void reg.unregister();
+      }
+    });
+  }
+  if (typeof caches !== 'undefined') {
+    void caches.keys().then((keys) => {
+      for (const key of keys) {
+        void caches.delete(key);
+      }
+    });
+  }
 }
 
 createRoot(document.getElementById('root')!).render(

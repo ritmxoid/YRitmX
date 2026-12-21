@@ -74,11 +74,15 @@ export default defineConfig(() => {
       {
         name: 'offline-standalone-stubs',
         enforce: 'pre',
-        resolveId(source) {
+        resolveId(source, importer) {
           if (source === 'virtual:pwa-register') {
             return path.resolve(__dirname, 'src/utils/pwaRegisterStub.ts');
           }
+          const isSiblingFromUtils =
+            source === './firebaseCloud' &&
+            Boolean(importer && importer.replace(/\\/g, '/').includes('/src/utils/'));
           if (
+            isSiblingFromUtils ||
             source === './utils/firebaseCloud' ||
             source === '../utils/firebaseCloud' ||
             source.endsWith('/utils/firebaseCloud') ||

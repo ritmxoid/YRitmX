@@ -121,7 +121,7 @@ service cloud.firestore {
         (dna.direction == 1 || dna.direction == -1) &&
         dna.mixLayers is list &&
         dna.mixLayers.size() <= 8 &&
-        (dna.mixLayers.size() == 0 || (dna.mixLayers[0] is number && dna.mixLayers[0] >= 0 && dna.mixLayers[0] <= 29));
+        (dna.mixLayers.size() == 0 || (dna.mixLayers[0] is number && dna.mixLayers[0] >= 0 && dna.mixLayers[0] <= 99));
     }
 
     function isValidOrbItemPreset(item) {
@@ -247,7 +247,7 @@ service cloud.firestore {
         data.name.size() <= 80 &&
         data.vizMode is number &&
         data.vizMode >= 0 &&
-        data.vizMode <= 29 &&
+        data.vizMode <= 99 &&
         data.paletteIndex is number &&
         data.paletteIndex >= 0 &&
         data.paletteIndex <= 7 &&

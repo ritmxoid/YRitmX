@@ -39,6 +39,7 @@ import {
   StudioFramePresetConfig,
   VisualDNA,
 } from '../types/audio';
+import { VIZ_MODES } from '../constants/visualizer';
 
 const app = initializeApp(firebaseConfig);
 export const db = initializeFirestore(
@@ -548,9 +549,10 @@ export function sanitizeScenePresetForStorage(
 ): Omit<ScenePreset, 'id'> & { ownerId: string } {
   const rawDna = (preset.visualDna || {}) as Partial<VisualDNA>;
   const rawMixLayers = Array.isArray(rawDna.mixLayers) ? rawDna.mixLayers : [];
+  const maxVizMode = Math.max(0, VIZ_MODES.length - 1);
   const mixLayers = rawMixLayers
     .slice(0, 8)
-    .map((m) => clampInt(m, 0, 0, 29));
+    .map((m) => clampInt(m, 0, 0, maxVizMode));
 
   const visualDna: VisualDNA = {
     seed: clampNum(rawDna.seed, 100, 0, 100000),
@@ -611,7 +613,7 @@ export function sanitizeScenePresetForStorage(
   return {
     ownerId,
     name: (preset.name.trim() || 'Preset').slice(0, MAX_SCENE_PRESET_NAME_LENGTH),
-    vizMode: clampInt(preset.vizMode, 0, 0, 29),
+    vizMode: clampInt(preset.vizMode, 0, 0, maxVizMode),
     paletteIndex: clampInt(preset.paletteIndex, 0, 0, 7),
     mixEnabled: Boolean(preset.mixEnabled),
     isCarouselMode: Boolean(preset.isCarouselMode),

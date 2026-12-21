@@ -481,6 +481,102 @@ export interface MagicSmokeCache {
   lastHueB: number;
 }
 
+type MandalaArchetype =
+  | 'sacred-facets'
+  | 'cosmic-lotus'
+  | 'aurora-lotus'
+  | 'neon-polygram'
+  | 'celestial-web'
+  | 'rose-torus'
+  | 'chromatic-wheel';
+
+type MandalaLayerKind =
+  | 'seed-web'
+  | 'faceted-wedges'
+  | 'lotus-petals'
+  | 'star-polygon'
+  | 'chord-web'
+  | 'torus-loops'
+  | 'chromatic-frames'
+  | 'chromatic-wedges'
+  | 'ray-burst';
+
+interface MandalaLayer {
+  kind: MandalaLayerKind;
+  symmetry: number;
+  innerR: number;
+  outerR: number;
+  rotSpeed: number;
+  rotDir: 1 | -1;
+  phaseOffset: number;
+  swayAmp: number;
+  swaySpeed: number;
+  bloomAmp: number;
+  breathSpeed: number;
+  breathPhase: number;
+  hueShiftLocal: number;
+  hueSpread: number;
+  strokeWidth: number;
+  fillAlpha: number;
+  petalShape: 0 | 1 | 2 | 3; // 0: lotus, 1: pointed flame, 2: wide rounded, 3: crystal spear
+  stepSkip: number;
+  subRings: number;
+  hasFlares: boolean;
+  hasOutline: boolean;
+  useChromatic: boolean;
+  useGoldAccent: boolean;
+  additive: boolean;
+}
+
+interface MandalaStar {
+  angle: number;
+  radius: number;
+  angSpeed: number;
+  size: number;
+  alpha: number;
+  twinklePhase: number;
+  twinkleSpeed: number;
+  hueOffset: number;
+  isCross: boolean;
+  isOutside: boolean;
+}
+
+type MandalaRimKind = 'golden-halo' | 'beaded-pearl' | 'truss-wheel' | 'halo-nodes' | 'none';
+
+interface MandalaCache {
+  seedKey: number;
+  archetype: MandalaArchetype;
+  baseSym: number;
+  globalScale: number;
+  globalRotSpeed: number;
+  globalRotDir: 1 | -1;
+  breathSpeed: number;
+  breathAmp: number;
+  hueBase: number;
+  hueDriftRate: number;
+  huePaletteMode: 0 | 1 | 2; // 0: archetype signature, 1: vivid rainbow/spectrum, 2: randomized triad
+  triadSpreadA: number;
+  triadSpreadB: number;
+  splitBgAngle: number;
+  rimKind: MandalaRimKind;
+  secondaryRimKind: MandalaRimKind;
+  rimRadius: number;
+  rimRotSpeed: number;
+  rimRotDir: 1 | -1;
+  coreStyle: 0 | 1 | 2; // 0: blazing sun jewel, 1: lotus rosette, 2: sacred prism star
+  coreRadius: number;
+  layers: MandalaLayer[];
+  stars: MandalaStar[];
+  simTime: number;
+  orbitPlanets: Array<{
+    angle: number;
+    radius: number;
+    size: number;
+    hueOffset: number;
+    angSpeed: number;
+  }>;
+}
+
 export interface VisualizerSimState {
   freqData: Uint8Array<ArrayBuffer>;
   timeData: Uint8Array<ArrayBuffer>;
@@ -508,6 +604,66 @@ export interface VisualizerSimState {
   neuralGrowthCaches?: Record<number, NeuralGrowthCache>;
   singularityCaches?: Record<number, SingularityCache>;
   magicSmokeCaches?: Record<number, MagicSmokeCache>;
+  mandalaCaches?: Record<number, MandalaCache>;
+  geomZenCaches?: Record<number, GeometricZenCache>;
+}
+
+type GeomZenArchetype =
+  | 'bauhaus-kinetic'
+  | 'patchwork-quilt'
+  | 'crystal-lattice'
+  | 'pastel-mosaic'
+  | 'relief-hexwall'
+  | 'origami-wave'
+  | 'voronoi-shards';
+
+interface GeomZenRibbon {
+  xFrac: number;
+  yFrac: number;
+  wFrac: number;
+  hFrac: number;
+  angle: number;
+  angSpeed: number;
+  driftSpeed: number;
+  driftPhase: number;
+  curveAmp: number;
+  kind: 0 | 1 | 2 | 3; // 0: curved arc band, 1: bold disc/donut, 2: diagonal beam, 3: crisp hairline
+  colorSlot: number;
+  alpha: number;
+}
+
+interface GeomZenTileMeta {
+  seedA: number;
+  seedB: number;
+  variant: 0 | 1 | 2 | 3;
+  flipSpeed: number;
+  hueJitter: number;
+  jitterX: number;
+  jitterY: number;
+  jitterPhase: number;
+}
+
+interface GeometricZenCache {
+  seedKey: number;
+  playlist: GeomZenArchetype[];
+  morphPeriodSec: number;
+  morphTransFrac: number;
+  scaleMult: number;
+  flowAngleBase: number;
+  flowSwingAmp: number;
+  flowSwingSpeed: number;
+  waveSpeed: number;
+  waveFreq: number;
+  colorMood: 0 | 1 | 2 | 3; // 0: midcentury bauhaus, 1: sunset crystal, 2: zen pastel, 3: prism rainbow
+  hueBaseOffset: number;
+  hueDriftRate: number;
+  gridCols: number;
+  gridRows: number;
+  epiX: number;
+  epiY: number;
+  ribbons: GeomZenRibbon[];
+  tileMeta: GeomZenTileMeta[];
+  simTime: number;
 }
 
 export interface RenderVisualizerFrameParams {
@@ -1898,6 +2054,503 @@ function buildMagicSmokeCache(seedKey: number): MagicSmokeCache {
   }
 
   return cache;
+}
+
+function buildMandalaCache(seedKey: number): MandalaCache {
+  const rand = createHexSeededRandom(seedKey * 19.37 + 711.91);
+  const archetypes: MandalaArchetype[] = [
+    'sacred-facets',
+    'cosmic-lotus',
+    'aurora-lotus',
+    'neon-polygram',
+    'celestial-web',
+    'rose-torus',
+    'chromatic-wheel',
+  ];
+  const archetype = archetypes[Math.floor(rand() * archetypes.length)];
+
+  const symPool =
+    archetype === 'chromatic-wheel'
+      ? [8, 12, 16]
+      : archetype === 'sacred-facets' || archetype === 'celestial-web'
+        ? [6, 12, 18]
+        : archetype === 'rose-torus'
+          ? [6, 8, 10, 12]
+          : [8, 10, 12, 16];
+  const baseSym = symPool[Math.floor(rand() * symPool.length)];
+  const globalRotDir: 1 | -1 = rand() > 0.5 ? 1 : -1;
+  const globalScale = 0.84 + rand() * 0.22;
+
+  const layers: MandalaLayer[] = [];
+  const pushLayer = (partial: Partial<MandalaLayer> & Pick<MandalaLayer, 'kind' | 'symmetry' | 'innerR' | 'outerR'>) => {
+    const dir: 1 | -1 = rand() > 0.5 ? 1 : -1;
+    layers.push({
+      rotSpeed: 0.035 + rand() * 0.11,
+      rotDir: dir,
+      phaseOffset: rand() > 0.5 ? Math.PI / partial.symmetry : 0,
+      swayAmp: rand() > 0.62 ? 0.04 + rand() * 0.08 : 0,
+      swaySpeed: 0.25 + rand() * 0.45,
+      bloomAmp: 0.035 + rand() * 0.085,
+      breathSpeed: 0.42 + rand() * 0.72,
+      breathPhase: rand() * Math.PI * 2,
+      hueShiftLocal: (rand() - 0.5) * 70,
+      hueSpread: 18 + rand() * 75,
+      strokeWidth: 0.85 + rand() * 1.15,
+      fillAlpha: 0.26 + rand() * 0.36,
+      petalShape: (Math.floor(rand() * 4) as 0 | 1 | 2 | 3),
+      stepSkip: Math.max(2, Math.floor(partial.symmetry * (0.28 + rand() * 0.2))),
+      subRings: 1,
+      hasFlares: rand() > 0.42,
+      hasOutline: rand() > 0.35,
+      useChromatic: false,
+      useGoldAccent: false,
+      additive: true,
+      ...partial,
+    });
+  };
+
+  let rimKind: MandalaRimKind = 'none';
+  let secondaryRimKind: MandalaRimKind = 'none';
+  let coreStyle: 0 | 1 | 2 = (Math.floor(rand() * 3) as 0 | 1 | 2);
+
+  if (archetype === 'sacred-facets') {
+    coreStyle = rand() > 0.4 ? 2 : 0;
+    pushLayer({
+      kind: 'seed-web',
+      symmetry: baseSym,
+      innerR: 0.06,
+      outerR: 0.96,
+      rotSpeed: 0.018 + rand() * 0.028,
+      rotDir: globalRotDir,
+      strokeWidth: 0.85 + rand() * 0.4,
+      fillAlpha: 0.08,
+      subRings: 2 + Math.floor(rand() * 2),
+      hasFlares: true,
+    });
+    const ringCount = 3 + Math.floor(rand() * 2);
+    for (let i = 0; i < ringCount; i++) {
+      const r0 = 0.14 + (i / ringCount) * 0.58;
+      const r1 = r0 + 0.18 + rand() * 0.12;
+      pushLayer({
+        kind: 'faceted-wedges',
+        symmetry: i % 2 === 0 ? baseSym : Math.max(6, Math.round(baseSym * (rand() > 0.5 ? 2 : 1))),
+        innerR: r0,
+        outerR: Math.min(0.92, r1),
+        rotSpeed: 0.028 + i * 0.014 + rand() * 0.02,
+        rotDir: i % 2 === 0 ? 1 : -1,
+        hueSpread: 180 + rand() * 140,
+        fillAlpha: 0.34 + rand() * 0.28,
+        useChromatic: true,
+        hasOutline: true,
+        hasFlares: i >= ringCount - 2 || rand() > 0.4,
+      });
+    }
+    pushLayer({
+      kind: 'star-polygon',
+      symmetry: baseSym,
+      innerR: 0.28,
+      outerR: 0.88,
+      rotSpeed: 0.032 + rand() * 0.04,
+      rotDir: (globalRotDir * -1) as 1 | -1,
+      stepSkip: Math.max(2, Math.floor(baseSym / 2) - 1),
+      subRings: 2,
+      strokeWidth: 0.9,
+      hasFlares: true,
+    });
+    rimKind = rand() > 0.65 ? 'halo-nodes' : 'none';
+  } else if (archetype === 'cosmic-lotus') {
+    coreStyle = 1;
+    pushLayer({
+      kind: 'ray-burst',
+      symmetry: baseSym * 2,
+      innerR: 0.08,
+      outerR: 0.92,
+      rotSpeed: 0.025 + rand() * 0.03,
+      rotDir: globalRotDir,
+      fillAlpha: 0.22,
+      useGoldAccent: true,
+      hasFlares: false,
+    });
+    const petalRings = 4 + Math.floor(rand() * 2);
+    for (let i = petalRings - 1; i >= 0; i--) {
+      const t = i / (petalRings - 1);
+      const rIn = 0.07 + t * 0.38;
+      const rOut = 0.26 + t * 0.59;
+      pushLayer({
+        kind: 'lotus-petals',
+        symmetry: i >= petalRings - 2 ? baseSym : Math.max(8, baseSym),
+        innerR: rIn,
+        outerR: rOut,
+        rotSpeed: (0.03 + (1 - t) * 0.045) * (0.75 + rand() * 0.5),
+        rotDir: i % 2 === 0 ? 1 : -1,
+        petalShape: (i === 0 ? 1 : i % 2 === 0 ? 0 : 2) as 0 | 1 | 2,
+        hueShiftLocal: (i - 1.5) * (58 + rand() * 25),
+        fillAlpha: 0.52 + rand() * 0.26,
+        bloomAmp: 0.045 + t * 0.055,
+        useGoldAccent: true,
+        hasOutline: true,
+        additive: i < 2,
+      });
+    }
+    rimKind = 'golden-halo';
+    secondaryRimKind = rand() > 0.55 ? 'beaded-pearl' : 'none';
+  } else if (archetype === 'aurora-lotus') {
+    coreStyle = 1;
+    pushLayer({
+      kind: 'lotus-petals',
+      symmetry: baseSym,
+      innerR: 0.42,
+      outerR: 0.87,
+      rotSpeed: 0.024 + rand() * 0.022,
+      rotDir: globalRotDir,
+      petalShape: 2,
+      hueShiftLocal: -25,
+      fillAlpha: 0.44,
+      bloomAmp: 0.045,
+      hasOutline: true,
+      additive: false,
+    });
+    const petalRings = 3 + Math.floor(rand() * 2);
+    for (let i = petalRings - 1; i >= 0; i--) {
+      const t = i / Math.max(1, petalRings - 1);
+      pushLayer({
+        kind: 'lotus-petals',
+        symmetry: i % 2 === 0 ? baseSym * 2 : baseSym,
+        innerR: 0.06 + t * 0.28,
+        outerR: 0.28 + t * 0.44,
+        rotSpeed: 0.032 + (1 - t) * 0.032,
+        rotDir: i % 2 === 0 ? -1 : 1,
+        petalShape: (i === 0 ? 0 : 1) as 0 | 1,
+        hueShiftLocal: i === 0 ? 32 : -18 - i * 24,
+        fillAlpha: 0.55 + rand() * 0.22,
+        bloomAmp: 0.055 + t * 0.04,
+        hasOutline: true,
+        additive: i === 0,
+      });
+    }
+    rimKind = 'beaded-pearl';
+    secondaryRimKind = rand() > 0.6 ? 'golden-halo' : 'none';
+  } else if (archetype === 'neon-polygram') {
+    coreStyle = 2;
+    pushLayer({
+      kind: 'ray-burst',
+      symmetry: baseSym * 2,
+      innerR: 0.04,
+      outerR: 0.96,
+      rotSpeed: 0.03 + rand() * 0.04,
+      rotDir: (globalRotDir * -1) as 1 | -1,
+      fillAlpha: 0.14,
+      hasFlares: false,
+    });
+    const polyRings = 4 + Math.floor(rand() * 2);
+    for (let i = 0; i < polyRings; i++) {
+      const rOut = 0.28 + (i / (polyRings - 1)) * 0.64;
+      pushLayer({
+        kind: 'star-polygon',
+        symmetry: i % 2 === 0 ? baseSym : baseSym,
+        innerR: rOut * 0.42,
+        outerR: rOut,
+        rotSpeed: (0.04 + rand() * 0.08) * (1.2 - i * 0.12),
+        rotDir: i % 2 === 0 ? 1 : -1,
+        stepSkip: Math.max(2, Math.min(Math.floor(baseSym / 2), 2 + (i % Math.max(2, Math.floor(baseSym / 2) - 1)))),
+        subRings: 2 + (i % 2),
+        strokeWidth: 1.05 + (i === polyRings - 1 ? 0.45 : 0),
+        hueShiftLocal: i === 0 ? 40 : i * 72,
+        hasFlares: true,
+      });
+    }
+    pushLayer({
+      kind: 'chord-web',
+      symmetry: baseSym,
+      innerR: 0.18,
+      outerR: 0.88,
+      rotSpeed: 0.025 + rand() * 0.035,
+      rotDir: globalRotDir,
+      stepSkip: Math.max(2, Math.floor(baseSym * 0.35)),
+      strokeWidth: 0.85,
+      hasFlares: true,
+    });
+    rimKind = rand() > 0.5 ? 'halo-nodes' : 'none';
+  } else if (archetype === 'celestial-web') {
+    coreStyle = 0;
+    pushLayer({
+      kind: 'ray-burst',
+      symmetry: baseSym * 2,
+      innerR: 0.05,
+      outerR: 0.96,
+      rotSpeed: 0.02 + rand() * 0.025,
+      rotDir: globalRotDir,
+      fillAlpha: 0.16,
+      useGoldAccent: true,
+    });
+    pushLayer({
+      kind: 'chord-web',
+      symmetry: baseSym,
+      innerR: 0.12,
+      outerR: 0.92,
+      rotSpeed: 0.028 + rand() * 0.025,
+      rotDir: globalRotDir,
+      stepSkip: Math.max(2, Math.floor(baseSym * 0.42)),
+      subRings: 2,
+      strokeWidth: 1.0,
+      useGoldAccent: true,
+      hasFlares: true,
+    });
+    pushLayer({
+      kind: 'star-polygon',
+      symmetry: baseSym,
+      innerR: 0.22,
+      outerR: 0.62,
+      rotSpeed: 0.045 + rand() * 0.035,
+      rotDir: (globalRotDir * -1) as 1 | -1,
+      stepSkip: Math.max(2, Math.floor(baseSym / 2) - 1),
+      subRings: 2,
+      strokeWidth: 1.15,
+      useGoldAccent: true,
+      hasFlares: true,
+    });
+    pushLayer({
+      kind: 'seed-web',
+      symmetry: baseSym,
+      innerR: 0.24,
+      outerR: 0.86,
+      rotSpeed: 0.022,
+      rotDir: globalRotDir,
+      strokeWidth: 0.78,
+      subRings: 2,
+      useGoldAccent: true,
+      hasFlares: false,
+    });
+    rimKind = 'halo-nodes';
+    secondaryRimKind = rand() > 0.55 ? 'golden-halo' : 'none';
+  } else if (archetype === 'rose-torus') {
+    coreStyle = 2;
+    const torusRings = 4 + Math.floor(rand() * 2);
+    for (let i = torusRings - 1; i >= 0; i--) {
+      const t = i / Math.max(1, torusRings - 1);
+      pushLayer({
+        kind: 'torus-loops',
+        symmetry: baseSym + (i % 2 === 0 ? 0 : rand() > 0.5 ? 2 : 0),
+        innerR: 0.04 + t * 0.12,
+        outerR: 0.24 + t * 0.68,
+        rotSpeed: (0.04 + (1 - t) * 0.06) * (0.7 + rand() * 0.55),
+        rotDir: i % 2 === 0 ? 1 : -1,
+        hueShiftLocal: t * 145 - 35,
+        strokeWidth: 1.15 + t * 0.55,
+        fillAlpha: 0.16 + (1 - t) * 0.16,
+        bloomAmp: 0.04 + t * 0.04,
+        hasFlares: i <= 2 || rand() > 0.45,
+      });
+    }
+    rimKind = rand() > 0.6 ? 'golden-halo' : 'none';
+  } else {
+    // 'chromatic-wheel' — stained-glass rainbow geometric wheel with crisp white truss ring
+    coreStyle = 1;
+    pushLayer({
+      kind: 'chromatic-wedges',
+      symmetry: baseSym,
+      innerR: 0.04,
+      outerR: 0.84,
+      rotSpeed: 0.032 + rand() * 0.03,
+      rotDir: globalRotDir,
+      fillAlpha: 0.72,
+      useChromatic: true,
+      hasOutline: true,
+      additive: false,
+    });
+    const frameCount = 4 + Math.floor(rand() * 2);
+    for (let i = frameCount - 1; i >= 0; i--) {
+      const t = i / Math.max(1, frameCount - 1);
+      pushLayer({
+        kind: 'chromatic-frames',
+        symmetry: i % 2 === 0 ? Math.max(4, Math.round(baseSym / 2)) : baseSym,
+        innerR: 0.1 + t * 0.46,
+        outerR: 0.22 + t * 0.58,
+        rotSpeed: 0.038 + (1 - t) * 0.045,
+        rotDir: i % 2 === 0 ? 1 : -1,
+        fillAlpha: 0.66,
+        useChromatic: true,
+        hasOutline: true,
+        additive: false,
+      });
+    }
+    rimKind = 'truss-wheel';
+  }
+
+  // Occasional surprise cross-archetype accent so every seed feels uniquely hand-crafted!
+  if (rand() > 0.58 && archetype !== 'rose-torus') {
+    pushLayer({
+      kind: 'torus-loops',
+      symmetry: Math.max(6, Math.round(baseSym * 0.5) * 2),
+      innerR: 0.12,
+      outerR: 0.52 + rand() * 0.25,
+      rotSpeed: 0.038 + rand() * 0.04,
+      rotDir: (globalRotDir * -1) as 1 | -1,
+      strokeWidth: 0.85,
+      fillAlpha: 0.08,
+      hasFlares: false,
+    });
+  }
+  if (rand() > 0.62 && archetype !== 'cosmic-lotus' && archetype !== 'aurora-lotus') {
+    pushLayer({
+      kind: 'lotus-petals',
+      symmetry: baseSym,
+      innerR: 0.08,
+      outerR: 0.34 + rand() * 0.18,
+      rotSpeed: 0.048 + rand() * 0.04,
+      rotDir: globalRotDir,
+      petalShape: (Math.floor(rand() * 3) as 0 | 1 | 2),
+      fillAlpha: 0.32,
+      bloomAmp: 0.075,
+      hasOutline: true,
+      additive: true,
+    });
+  }
+
+  const huePaletteMode: 0 | 1 | 2 =
+    archetype === 'chromatic-wheel'
+      ? 1
+      : rand() < 0.66
+        ? 0
+        : rand() < 0.84
+          ? 1
+          : 2;
+
+  const starCount = 135;
+  const stars: MandalaStar[] = Array.from({ length: starCount }, (_, i) => {
+    const isOutside = i % 3 === 0;
+    return {
+      angle: rand() * Math.PI * 2,
+      radius: isOutside ? 0.84 + rand() * 0.44 : 0.12 + Math.pow(rand(), 0.78) * 0.78,
+      angSpeed: (0.02 + rand() * 0.09) * (rand() > 0.3 ? globalRotDir : -globalRotDir),
+      size: isOutside ? 0.9 + rand() * 1.9 : 0.65 + rand() * 1.4,
+      alpha: 0.28 + rand() * 0.68,
+      twinklePhase: rand() * Math.PI * 2,
+      twinkleSpeed: 1.2 + rand() * 3.4,
+      hueOffset: (rand() - 0.5) * 180,
+      isCross: isOutside ? rand() > 0.52 : rand() > 0.84,
+      isOutside,
+    };
+  });
+
+  const orbitPlanets = Array.from({ length: 4 + Math.floor(rand() * 3) }, (_, i) => ({
+    angle: (i / 5) * Math.PI * 2 + rand() * 0.7,
+    radius: 0.98 + rand() * 0.24,
+    size: 0.018 + rand() * 0.024,
+    hueOffset: rand() * 360,
+    angSpeed: (0.012 + rand() * 0.022) * (rand() > 0.5 ? 1 : -1),
+  }));
+
+  return {
+    seedKey,
+    archetype,
+    baseSym,
+    globalScale,
+    globalRotSpeed: 0.012 + rand() * 0.028,
+    globalRotDir,
+    breathSpeed: 0.38 + rand() * 0.45,
+    breathAmp: 0.022 + rand() * 0.032,
+    hueBase: rand() * 360,
+    hueDriftRate: 1.8 + rand() * 5.2,
+    huePaletteMode,
+    triadSpreadA: 72 + rand() * 95,
+    triadSpreadB: 165 + rand() * 115,
+    splitBgAngle: rand() * Math.PI * 2,
+    rimKind,
+    secondaryRimKind,
+    rimRadius: 0.87 + rand() * 0.04,
+    rimRotSpeed: 0.018 + rand() * 0.026,
+    rimRotDir: (globalRotDir * -1) as 1 | -1,
+    coreStyle,
+    coreRadius: 0.09 + rand() * 0.055,
+    layers,
+    stars,
+    simTime: 0,
+    orbitPlanets,
+  };
+}
+
+function buildGeometricZenCache(seedKey: number): GeometricZenCache {
+  const rand = createHexSeededRandom(seedKey * 29.73 + 917.41);
+  const allArch: GeomZenArchetype[] = [
+    'bauhaus-kinetic',
+    'patchwork-quilt',
+    'crystal-lattice',
+    'pastel-mosaic',
+    'relief-hexwall',
+    'origami-wave',
+    'voronoi-shards',
+  ];
+  // Fisher-Yates shuffle so every seed cycles through a unique order of morphing shapes
+  const playlist = allArch.slice();
+  for (let i = playlist.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = playlist[i];
+    playlist[i] = playlist[j];
+    playlist[j] = tmp;
+  }
+
+  const gridCols = 14 + Math.floor(rand() * 7);
+  const gridRows = 9 + Math.floor(rand() * 5);
+  const maxMeta = Math.max(480, (gridCols + 4) * (gridRows + 4));
+  const tileMeta: GeomZenTileMeta[] = Array.from({ length: maxMeta }, () => ({
+    seedA: rand(),
+    seedB: rand(),
+    variant: Math.floor(rand() * 4) as 0 | 1 | 2 | 3,
+    flipSpeed: 0.16 + rand() * 0.42,
+    hueJitter: (rand() - 0.5) * 44,
+    jitterX: (rand() - 0.5) * 0.68,
+    jitterY: (rand() - 0.5) * 0.68,
+    jitterPhase: rand() * Math.PI * 2,
+  }));
+
+  const ribbonCount = 26 + Math.floor(rand() * 14);
+  const ribbons: GeomZenRibbon[] = Array.from({ length: ribbonCount }, (_, i) => {
+    const kindRoll = rand();
+    const kind: 0 | 1 | 2 | 3 =
+      i < 4 ? 3 : kindRoll < 0.36 ? 0 : kindRoll < 0.62 ? 1 : kindRoll < 0.88 ? 2 : 3;
+    return {
+      xFrac: 0.08 + rand() * 0.84,
+      yFrac: 0.08 + rand() * 0.84,
+      wFrac: kind === 3 ? 0.9 + rand() * 0.4 : kind === 1 ? 0.08 + rand() * 0.24 : 0.22 + rand() * 0.44,
+      hFrac: kind === 0 ? 0.05 + rand() * 0.14 : kind === 2 ? 0.03 + rand() * 0.1 : 0.02,
+      angle: rand() * Math.PI * 2,
+      angSpeed: (0.04 + rand() * 0.12) * (rand() > 0.5 ? 1 : -1),
+      driftSpeed: 0.14 + rand() * 0.32,
+      driftPhase: rand() * Math.PI * 2,
+      curveAmp: 0.16 + rand() * 0.38,
+      kind,
+      colorSlot: Math.floor(rand() * 6),
+      alpha: kind === 3 ? 0.45 + rand() * 0.35 : 0.62 + rand() * 0.32,
+    };
+  });
+
+  const moodRoll = rand();
+  const colorMood: 0 | 1 | 2 | 3 =
+    moodRoll < 0.28 ? 0 : moodRoll < 0.52 ? 1 : moodRoll < 0.72 ? 2 : 3;
+
+  return {
+    seedKey,
+    playlist,
+    morphPeriodSec: 13 + rand() * 9,
+    morphTransFrac: 0.32 + rand() * 0.14,
+    scaleMult: 0.88 + rand() * 0.28,
+    flowAngleBase: rand() * Math.PI * 2,
+    flowSwingAmp: 0.65 + rand() * 1.4,
+    flowSwingSpeed: 0.08 + rand() * 0.14,
+    waveSpeed: 0.42 + rand() * 0.52,
+    waveFreq: 1.9 + rand() * 2.4,
+    colorMood,
+    hueBaseOffset: (rand() - 0.5) * 320,
+    hueDriftRate: 3.0 + rand() * 7.5,
+    gridCols,
+    gridRows,
+    epiX: 0.28 + rand() * 0.44,
+    epiY: 0.28 + rand() * 0.44,
+    ribbons,
+    tileMeta,
+    simTime: 0,
+  };
 }
 
 export function createVisualizerSimState(width: number, height: number): VisualizerSimState {
@@ -5291,6 +5944,1300 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
       }
 
       ctx.restore();
+    } else if (mode === 35) {
+      // 36. Mandala (Mystical Sacred Geometry, Cosmic Lotus, Aurora Rim, Neon Polygram, Celestial Web, Rose Torus & Chromatic Wheel)
+      const s = seed + colorOffset * 61.7;
+      if (!sim.mandalaCaches) {
+        sim.mandalaCaches = {};
+      }
+      let cache = sim.mandalaCaches[colorOffset];
+      if (!cache || cache.seedKey !== s) {
+        cache = buildMandalaCache(s);
+        sim.mandalaCaches[colorOffset] = cache;
+      }
+
+      const safeDt = Math.min(0.05, Math.max(0.001, dtSec)) * (prefersReducedMotion ? 0.3 : 1);
+      const audioSpinBoost = 1 + smoothBass * 0.32 * dyn + smoothMid * 0.24 * dyn + Math.min(0.7, beatImpulse) * 0.22 * dyn;
+      cache.simTime += safeDt * stepScale * audioSpinBoost;
+      const elapsed = cache.simTime + s * 0.025;
+      const vibrancy = Math.max(0.4, glow);
+      const lineScale = Math.max(0.72, Math.min(1.65, minDim / 780));
+      const maxDim = Math.max(width, height);
+
+      const [pHue0, pSat0] = hexToHsl(palette[0]);
+      const [pHue1, pSat1] = hexToHsl(palette[1]);
+      const [pHue2] = hexToHsl(palette[2]);
+      const [pHue3] = hexToHsl(palette[3]);
+      const isMono = pSat0 < 8 && pSat1 < 8;
+      const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate;
+
+      // Archetype-tuned signature hues (overridden harmoniously when a custom palette is picked)
+      let hueA = 315;
+      let hueB = 190;
+      let hueC = 44;
+      let hueD = 265;
+      if (isMono) {
+        hueA = 212;
+        hueB = 220;
+        hueC = 46;
+        hueD = 205;
+      } else if (pIdx === 0) {
+        if (cache.huePaletteMode === 2) {
+          hueA = hexWrapHue(cache.hueBase + hueDrift);
+          hueB = hexWrapHue(hueA + cache.triadSpreadA);
+          hueC = hexWrapHue(hueA + cache.triadSpreadB);
+          hueD = hexWrapHue(hueA + 42);
+        } else if (cache.archetype === 'sacred-facets') {
+          hueA = hexWrapHue(268 + hueDrift); // deep violet
+          hueB = hexWrapHue(172 + hueDrift); // jade teal
+          hueC = hexWrapHue(46 + hueDrift);  // warm luminous amber
+          hueD = hexWrapHue(340 + hueDrift); // pastel rose
+        } else if (cache.archetype === 'cosmic-lotus') {
+          hueA = hexWrapHue(320 + hueDrift); // magenta lotus
+          hueB = hexWrapHue(188 + hueDrift); // sapphire teal
+          hueC = hexWrapHue(42 + hueDrift);  // divine gold
+          hueD = hexWrapHue(262 + hueDrift); // royal amethyst
+        } else if (cache.archetype === 'aurora-lotus') {
+          hueA = hexWrapHue(28 + hueDrift);  // sunset amber
+          hueB = hexWrapHue(176 + hueDrift); // aurora turquoise
+          hueC = hexWrapHue(48 + hueDrift);  // golden pearl
+          hueD = hexWrapHue(292 + hueDrift); // twilight plum
+        } else if (cache.archetype === 'neon-polygram') {
+          hueA = hexWrapHue(212 + hueDrift); // electric laser blue
+          hueB = hexWrapHue(268 + hueDrift); // neon violet
+          hueC = hexWrapHue(40 + hueDrift);  // incandescent gold
+          hueD = hexWrapHue(186 + hueDrift); // cyan laser
+        } else if (cache.archetype === 'celestial-web') {
+          hueA = hexWrapHue(42 + hueDrift);  // radiant celestial gold
+          hueB = hexWrapHue(208 + hueDrift); // ice silver-blue
+          hueC = hexWrapHue(48 + hueDrift);  // solar core gold
+          hueD = hexWrapHue(34 + hueDrift);  // warm bronze gold
+        } else if (cache.archetype === 'rose-torus') {
+          hueA = hexWrapHue(314 + hueDrift); // vivid magenta rose
+          hueB = hexWrapHue(194 + hueDrift); // luminous cyan
+          hueC = hexWrapHue(244 + hueDrift); // electric indigo
+          hueD = hexWrapHue(276 + hueDrift); // violet glow
+        } else {
+          hueA = hexWrapHue(0 + hueDrift);
+          hueB = hexWrapHue(120 + hueDrift);
+          hueC = hexWrapHue(60 + hueDrift);
+          hueD = hexWrapHue(240 + hueDrift);
+        }
+      } else {
+        hueA = hexWrapHue(pHue0 + hueDrift);
+        hueB = hexWrapHue(pHue1 + hueDrift);
+        hueC = hexWrapHue(pHue2 + hueDrift);
+        hueD = hexWrapHue(pHue3 + hueDrift);
+      }
+      const hueList = [hueA, hueB, hueC, hueD];
+      const satBase = isMono ? 6 : Math.min(100, Math.max(58, 78 + vibrancy * 15));
+
+      const sampleMandalaFreq = (symPhase01: number): number => {
+        // Periodic cosine-mirrored 3-tap smoothed sampling so 0°/360° seam is always invisible
+        const wrapped = ((symPhase01 % 1) + 1) % 1;
+        const mirrored = wrapped <= 0.5 ? wrapped * 2 : (1 - wrapped) * 2;
+        const maxBin = Math.min(72, freqData.length - 1);
+        const fIdx = mirrored * maxBin;
+        const i0 = Math.max(0, Math.min(maxBin, Math.floor(fIdx)));
+        const iPrev = Math.max(0, i0 - 1);
+        const iNext = Math.min(maxBin, i0 + 1);
+        return (freqData[iPrev] * 0.25 + freqData[i0] * 0.5 + freqData[iNext] * 0.25) / 255;
+      };
+
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const breath = 1 + Math.sin(elapsed * cache.breathSpeed) * cache.breathAmp + smoothBass * 0.048 * dyn + Math.min(0.06, beatImpulse * 0.04) * dyn;
+      const unitR = minDim * 0.48 * cache.globalScale * breath;
+      const globalRot = elapsed * cache.globalRotSpeed * cache.globalRotDir;
+
+      // 1. Bespoke atmospheric background (skipped in mix layers or custom photo/video mode)
+      if (colorOffset === 0 && !hasCustomBackdrop) {
+        if (cache.archetype === 'aurora-lotus' && !isMono) {
+          // Warm sunset amber <-> cool turquoise aurora split backdrop
+          const ang = cache.splitBgAngle + elapsed * 0.035;
+          const dx = Math.cos(ang) * maxDim * 0.62;
+          const dy = Math.sin(ang) * maxDim * 0.62;
+          const splitGrad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+          splitGrad.addColorStop(0, `hsla(${hexWrapHue(hueA).toFixed(1)}, 74%, 22%, 1)`);
+          splitGrad.addColorStop(0.42, `hsla(${hexWrapHue(hueD).toFixed(1)}, 52%, 11%, 1)`);
+          splitGrad.addColorStop(1, `hsla(${hexWrapHue(hueB).toFixed(1)}, 72%, 20%, 1)`);
+          ctx.fillStyle = splitGrad;
+          ctx.fillRect(0, 0, width, height);
+          const coreWash = ctx.createRadialGradient(cx, cy, unitR * 0.2, cx, cy, unitR * 1.45);
+          coreWash.addColorStop(0, `hsla(${hexWrapHue(hueC).toFixed(1)}, 80%, 38%, 0.2)`);
+          coreWash.addColorStop(0.62, 'rgba(6, 8, 18, 0.28)');
+          coreWash.addColorStop(1, 'rgba(3, 5, 12, 0.72)');
+          ctx.fillStyle = coreWash;
+          ctx.fillRect(0, 0, width, height);
+        } else if (cache.archetype === 'sacred-facets' && !isMono) {
+          const voidGrad = ctx.createRadialGradient(cx, cy, unitR * 0.06, cx, cy, maxDim * 0.72);
+          voidGrad.addColorStop(0, `hsla(${hexWrapHue(hueA).toFixed(1)}, 54%, 14%, 1)`);
+          voidGrad.addColorStop(0.55, `hsla(${hexWrapHue(hueA - 12).toFixed(1)}, 48%, 7%, 1)`);
+          voidGrad.addColorStop(1, '#04020b');
+          ctx.fillStyle = voidGrad;
+          ctx.fillRect(0, 0, width, height);
+        } else if (cache.archetype === 'cosmic-lotus' && !isMono) {
+          const nebGrad = ctx.createRadialGradient(cx, cy, unitR * 0.1, cx, cy, maxDim * 0.74);
+          nebGrad.addColorStop(0, `hsla(${hexWrapHue(hueA).toFixed(1)}, 62%, 14%, 1)`);
+          nebGrad.addColorStop(0.5, `hsla(${hexWrapHue(hueB + 20).toFixed(1)}, 55%, 8%, 1)`);
+          nebGrad.addColorStop(1, '#020208');
+          ctx.fillStyle = nebGrad;
+          ctx.fillRect(0, 0, width, height);
+        } else {
+          const deepGrad = ctx.createRadialGradient(cx, cy, unitR * 0.05, cx, cy, maxDim * 0.72);
+          deepGrad.addColorStop(0, isMono ? 'rgba(18, 22, 30, 1)' : `hsla(${hexWrapHue(hueA).toFixed(1)}, 48%, 8%, 1)`);
+          deepGrad.addColorStop(1, '#010104');
+          ctx.fillStyle = deepGrad;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        // Cosmic corner planets & subtle nebula wisps for cosmic-lotus
+        if (cache.archetype === 'cosmic-lotus' && !isMono) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < cache.orbitPlanets.length; i++) {
+            const pl = cache.orbitPlanets[i];
+            const pa = pl.angle + elapsed * pl.angSpeed;
+            const px = cx + Math.cos(pa) * unitR * pl.radius * 1.15;
+            const py = cy + Math.sin(pa) * unitR * pl.radius * 1.15;
+            const pr = unitR * pl.size;
+            const ph = hexWrapHue(hueA + pl.hueOffset);
+            const pg = ctx.createRadialGradient(px - pr * 0.3, py - pr * 0.3, pr * 0.08, px, py, pr * 1.25);
+            pg.addColorStop(0, `hsla(${ph.toFixed(1)}, 78%, 74%, ${(0.55 * layerAlpha).toFixed(3)})`);
+            pg.addColorStop(0.6, `hsla(${hexWrapHue(ph + 24).toFixed(1)}, 72%, 34%, ${(0.28 * layerAlpha).toFixed(3)})`);
+            pg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = pg;
+            ctx.beginPath();
+            ctx.arc(px, py, pr * 1.25, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      // Helper for 4-point twinkling star cross (aurora-lotus signature)
+      const drawCrossStar = (sx: number, sy: number, r: number, hue: number, alpha: number) => {
+        if (alpha < 0.04) return;
+        ctx.save();
+        ctx.translate(sx, sy);
+        const h = hexWrapHue(hue);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 2.1);
+        g.addColorStop(0, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 30}%, 98%, ${alpha.toFixed(3)})`);
+        g.addColorStop(0.28, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, ${(alpha * 0.48).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        const len = r * 2.8;
+        const w = Math.max(0.55, r * 0.24);
+        ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 24}%, 96%, ${(alpha * 0.92).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -len);
+        ctx.quadraticCurveTo(w * 0.4, -w * 0.4, len, 0);
+        ctx.quadraticCurveTo(w * 0.4, w * 0.4, 0, len);
+        ctx.quadraticCurveTo(-w * 0.4, w * 0.4, -len, 0);
+        ctx.quadraticCurveTo(-w * 0.4, -w * 0.4, 0, -len);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+
+      // Helper for sculpted lotus petal
+      const drawLotusPetalPath = (rIn: number, rOut: number, halfSpan: number, shape: 0 | 1 | 2 | 3) => {
+        const len = rOut - rIn;
+        const sideW = rOut * Math.sin(halfSpan) * (shape === 2 ? 1.18 : shape === 3 ? 0.72 : shape === 1 ? 0.88 : 1.04);
+        ctx.beginPath();
+        ctx.moveTo(rIn, 0);
+        if (shape === 0) {
+          // Classic sacred lotus petal with pinched glowing tip
+          ctx.bezierCurveTo(rIn + len * 0.3, -sideW * 1.15, rIn + len * 0.76, -sideW * 0.86, rOut, 0);
+          ctx.bezierCurveTo(rIn + len * 0.76, sideW * 0.86, rIn + len * 0.3, sideW * 1.15, rIn, 0);
+        } else if (shape === 1) {
+          // Pointed mystical flame petal
+          ctx.bezierCurveTo(rIn + len * 0.22, -sideW * 1.18, rIn + len * 0.65, -sideW * 0.42, rOut, 0);
+          ctx.bezierCurveTo(rIn + len * 0.65, sideW * 0.42, rIn + len * 0.22, sideW * 1.18, rIn, 0);
+        } else if (shape === 2) {
+          // Rounded stained-glass outer scallop
+          ctx.bezierCurveTo(rIn + len * 0.28, -sideW * 0.92, rIn + len * 0.88, -sideW * 1.24, rOut, 0);
+          ctx.bezierCurveTo(rIn + len * 0.88, sideW * 1.24, rIn + len * 0.28, sideW * 0.92, rIn, 0);
+        } else {
+          // Faceted crystal spear
+          ctx.lineTo(rIn + len * 0.42, -sideW * 0.82);
+          ctx.lineTo(rOut, 0);
+          ctx.lineTo(rIn + len * 0.42, sideW * 0.82);
+        }
+        ctx.closePath();
+      };
+
+      const maxFlaresPerLayer = Math.max(8, Math.round(18 + den * 16));
+      const flareScale = (0.72 + smoothHigh * 0.55 * dyn + Math.min(0.85, beatImpulse * 0.52) * dyn) * lineScale;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(globalRot);
+
+      // Subtle glowing aura behind the mandala center
+      if (cache.archetype !== 'chromatic-wheel') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const auraG = ctx.createRadialGradient(0, 0, unitR * 0.02, 0, 0, unitR * 0.98);
+        auraG.addColorStop(0, `hsla(${hexWrapHue(hueC).toFixed(1)}, ${satBase}%, 68%, ${(0.22 * layerAlpha * Math.min(1.2, vibrancy)).toFixed(3)})`);
+        auraG.addColorStop(0.45, `hsla(${hexWrapHue(hueA).toFixed(1)}, ${satBase}%, 48%, ${(0.09 * layerAlpha).toFixed(3)})`);
+        auraG.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = auraG;
+        ctx.beginPath();
+        ctx.arc(0, 0, unitR * 0.98, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. Render concentric living mandala layers
+      for (let li = 0; li < cache.layers.length; li++) {
+        const layer = cache.layers[li];
+        const sway = layer.swayAmp > 0 ? Math.sin(elapsed * layer.swaySpeed + layer.breathPhase) * layer.swayAmp : 0;
+        const rot = elapsed * layer.rotSpeed * layer.rotDir + layer.phaseOffset + sway;
+        const pulse = 1 + Math.sin(elapsed * layer.breathSpeed + layer.breathPhase) * layer.bloomAmp + smoothBass * 0.045 * dyn;
+        const rIn = unitR * layer.innerR * (0.97 + smoothMid * 0.03 * dyn);
+        const rOut = unitR * layer.outerR * pulse;
+        const sym = layer.symmetry;
+        const stepAng = (Math.PI * 2) / sym;
+        const lw = Math.max(0.55, layer.strokeWidth * lineScale);
+
+        ctx.save();
+        ctx.rotate(rot);
+        ctx.globalCompositeOperation = layer.additive ? 'lighter' : 'source-over';
+
+        if (layer.kind === 'seed-web') {
+          const webHue = layer.useGoldAccent && !isMono ? hueC : hueB;
+          const webAlpha = Math.min(0.85, (0.28 + smoothMid * 0.2 * dyn) * layerAlpha * Math.min(1.2, vibrancy));
+          ctx.strokeStyle = `hsla(${hexWrapHue(webHue).toFixed(1)}, ${isMono ? 4 : layer.useGoldAccent ? 72 : 24}%, ${layer.useGoldAccent ? 76 : 92}%, ${webAlpha.toFixed(3)})`;
+          ctx.lineWidth = lw * 0.8;
+
+          // Interlocking Flower/Seed-of-Life circle rings
+          const rings = Math.max(1, layer.subRings);
+          for (let rg = 0; rg < rings; rg++) {
+            const frac = (rg + 1) / rings;
+            const ringR = rIn + (rOut - rIn) * frac * 0.56;
+            const circR = ringR * 0.58;
+            ctx.beginPath();
+            ctx.arc(0, 0, ringR + circR * 0.72, 0, Math.PI * 2);
+            ctx.stroke();
+
+            for (let k = 0; k < sym; k++) {
+              const a = k * stepAng;
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * ringR, Math.sin(a) * ringR, circR, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+
+          // Fine crisp radial spokes connecting all symmetry vertices
+          ctx.strokeStyle = `hsla(${hexWrapHue(webHue).toFixed(1)}, ${isMono ? 4 : 18}%, 94%, ${(webAlpha * 0.58).toFixed(3)})`;
+          for (let k = 0; k < sym; k++) {
+            const a = k * stepAng;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+            ctx.stroke();
+          }
+
+          if (layer.hasFlares) {
+            const stride = Math.max(1, Math.ceil(sym / maxFlaresPerLayer));
+            for (let k = 0; k < sym; k += stride) {
+              const a = k * stepAng;
+              const fR = rOut * 0.58;
+              drawHexNodeFlare(ctx, Math.cos(a) * fR, Math.sin(a) * fR, 2.8 * flareScale, webHue, satBase, webAlpha * 0.9, lineScale * 0.8);
+            }
+          }
+        } else if (layer.kind === 'faceted-wedges') {
+          const halfSpan = stepAng * 0.44;
+          const midR = (rIn + rOut) * 0.52;
+          const stride = Math.max(1, Math.ceil(sym / maxFlaresPerLayer));
+          for (let k = 0; k < sym; k++) {
+            const a = k * stepAng;
+            const binVal = sampleMandalaFreq(k / sym);
+            const tipR = rOut * (0.94 + binVal * 0.14 * dyn);
+            const h = layer.useChromatic && !isMono
+              ? hexWrapHue(hueA + (k / sym) * layer.hueSpread + layer.hueShiftLocal)
+              : hexWrapHue(hueList[k % 4] + layer.hueShiftLocal);
+            const x0 = Math.cos(a) * rIn;
+            const y0 = Math.sin(a) * rIn;
+            const xL = Math.cos(a - halfSpan) * midR;
+            const yL = Math.sin(a - halfSpan) * midR;
+            const xR = Math.cos(a + halfSpan) * midR;
+            const yR = Math.sin(a + halfSpan) * midR;
+            const xT = Math.cos(a) * tipR;
+            const yT = Math.sin(a) * tipR;
+
+            const fa = Math.min(0.88, (layer.fillAlpha + binVal * 0.22 * dyn) * layerAlpha);
+            // Left lit facet
+            ctx.fillStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${isMono ? 76 : 64}%, ${fa.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(xL, yL);
+            ctx.lineTo(xT, yT);
+            ctx.closePath();
+            ctx.fill();
+
+            // Right shaded facet for jewel-cut 3D depth
+            ctx.fillStyle = `hsla(${hexWrapHue(h + 18).toFixed(1)}, ${satBase}%, ${isMono ? 52 : 44}%, ${(fa * 0.85).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(xT, yT);
+            ctx.lineTo(xR, yR);
+            ctx.closePath();
+            ctx.fill();
+
+            if (layer.hasOutline) {
+              ctx.strokeStyle = `hsla(${hexWrapHue(h).toFixed(1)}, ${isMono ? 4 : 26}%, 94%, ${(0.58 * layerAlpha).toFixed(3)})`;
+              ctx.lineWidth = lw * 0.65;
+              ctx.beginPath();
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(xL, yL);
+              ctx.lineTo(xT, yT);
+              ctx.lineTo(xR, yR);
+              ctx.closePath();
+              ctx.stroke();
+            }
+
+            if (layer.hasFlares && k % stride === 0) {
+              drawHexNodeFlare(ctx, xT, yT, (2.2 + binVal * 1.8) * flareScale, h, satBase, Math.min(1, 0.55 + binVal * 0.4) * layerAlpha, lineScale * 0.72);
+            }
+          }
+        } else if (layer.kind === 'lotus-petals') {
+          const halfSpan = stepAng * 0.52;
+          for (let k = 0; k < sym; k++) {
+            const a = k * stepAng;
+            const binVal = sampleMandalaFreq(k / sym);
+            const tipR = rOut * (0.94 + binVal * 0.16 * dyn);
+            const h = layer.useGoldAccent && !isMono
+              ? hexWrapHue(hueList[k % 3] + layer.hueShiftLocal + (k / sym) * 60)
+              : hexWrapHue(hueList[li % 4] + layer.hueShiftLocal + (k % 2 === 0 ? 0 : 28));
+            const hEdge = layer.useGoldAccent && !isMono ? hueC : hexWrapHue(h + 24);
+
+            ctx.save();
+            ctx.rotate(a);
+            drawLotusPetalPath(rIn, tipR, halfSpan, layer.petalShape);
+
+            const pg = ctx.createLinearGradient(rIn, 0, tipR, 0);
+            const fa = Math.min(0.92, (layer.fillAlpha + binVal * 0.18 * dyn) * layerAlpha);
+            pg.addColorStop(0, `hsla(${hexWrapHue(h - 22).toFixed(1)}, ${satBase}%, ${isMono ? 48 : 34}%, ${(fa * 0.72).toFixed(3)})`);
+            pg.addColorStop(0.58, `hsla(${h.toFixed(1)}, ${satBase}%, ${isMono ? 72 : 56}%, ${fa.toFixed(3)})`);
+            pg.addColorStop(1, `hsla(${hEdge.toFixed(1)}, ${isMono ? 8 : Math.min(100, satBase + 6)}%, ${isMono ? 94 : 84}%, ${(Math.min(1, fa * 1.15)).toFixed(3)})`);
+            ctx.fillStyle = pg;
+            ctx.fill();
+
+            if (layer.hasOutline) {
+              ctx.strokeStyle = `hsla(${hEdge.toFixed(1)}, ${isMono ? 6 : 62}%, ${isMono ? 94 : 86}%, ${(0.72 * layerAlpha).toFixed(3)})`;
+              ctx.lineWidth = lw * 0.9;
+              ctx.stroke();
+            }
+
+            // Delicate inner filigree rib vein
+            ctx.strokeStyle = `hsla(${hEdge.toFixed(1)}, ${isMono ? 4 : 38}%, 94%, ${(0.42 * layerAlpha).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.45, lw * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(rIn + (tipR - rIn) * 0.1, 0);
+            ctx.lineTo(tipR * 0.94, 0);
+            ctx.stroke();
+
+            ctx.restore();
+          }
+        } else if (layer.kind === 'star-polygon') {
+          const skip = Math.max(2, Math.min(sym - 2, layer.stepSkip));
+          const subCount = Math.max(1, layer.subRings);
+          const stride = Math.max(1, Math.ceil(sym / maxFlaresPerLayer));
+          for (let sr = 0; sr < subCount; sr++) {
+            const srScale = 1 - sr * 0.14;
+            const srRot = sr * stepAng * 0.5;
+            const h = layer.useGoldAccent && !isMono
+              ? hexWrapHue(sr % 2 === 0 ? hueC : hueB)
+              : hexWrapHue(hueList[(li + sr) % 4] + layer.hueShiftLocal);
+            const alphaBase = Math.min(0.95, (0.48 + smoothMid * 0.28 * dyn) * layerAlpha * Math.min(1.25, vibrancy));
+
+            // Glowing soft under-stroke for laser neon presence
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 60%, ${(alphaBase * 0.34).toFixed(3)})`;
+            ctx.lineWidth = lw * 3.1;
+            ctx.beginPath();
+            for (let k = 0; k < sym; k++) {
+              const a1 = srRot + k * stepAng;
+              const a2 = srRot + ((k + skip) % sym) * stepAng;
+              const b1 = 1 + sampleMandalaFreq(k / sym) * 0.06 * dyn;
+              const b2 = 1 + sampleMandalaFreq(((k + skip) % sym) / sym) * 0.06 * dyn;
+              ctx.moveTo(Math.cos(a1) * rOut * srScale * b1, Math.sin(a1) * rOut * srScale * b1);
+              ctx.lineTo(Math.cos(a2) * rOut * srScale * b2, Math.sin(a2) * rOut * srScale * b2);
+            }
+            ctx.stroke();
+
+            // Razor-sharp incandescent core line
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 36}%, 92%, ${alphaBase.toFixed(3)})`;
+            ctx.lineWidth = lw * 0.95;
+            ctx.stroke();
+
+            // Vertex star flares at polygon tips
+            if (layer.hasFlares && sr === 0) {
+              for (let k = 0; k < sym; k += stride) {
+                const a1 = srRot + k * stepAng;
+                const b1 = 1 + sampleMandalaFreq(k / sym) * 0.06 * dyn;
+                const vx = Math.cos(a1) * rOut * srScale * b1;
+                const vy = Math.sin(a1) * rOut * srScale * b1;
+                drawHexNodeFlare(ctx, vx, vy, (3.4 + smoothHigh * 1.8 * dyn) * flareScale, h, satBase, Math.min(1, alphaBase * 1.1), lineScale * 0.9);
+              }
+            }
+          }
+        } else if (layer.kind === 'chord-web') {
+          const hMain = layer.useGoldAccent && !isMono ? hueC : hueA;
+          const hAlt = layer.useGoldAccent && !isMono ? hueB : hueD;
+          const alphaBase = Math.min(0.9, (0.32 + smoothMid * 0.22 * dyn) * layerAlpha * Math.min(1.2, vibrancy));
+          for (let k = 0; k < sym; k++) {
+            const a1 = k * stepAng;
+            const a2 = ((k + layer.stepSkip) % sym) * stepAng;
+            const a3 = ((k + 1) % sym) * stepAng;
+            ctx.strokeStyle = `hsla(${hexWrapHue(k % 2 === 0 ? hMain : hAlt).toFixed(1)}, ${layer.useGoldAccent ? 76 : satBase}%, ${k % 2 === 0 ? 78 : 88}%, ${alphaBase.toFixed(3)})`;
+            ctx.lineWidth = lw * 0.78;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+            ctx.lineTo(Math.cos(a2) * rIn, Math.sin(a2) * rIn);
+            ctx.lineTo(Math.cos(a3) * rOut, Math.sin(a3) * rOut);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a1) * rOut * 0.72, Math.sin(a1) * rOut * 0.72);
+            ctx.lineTo(Math.cos(a2) * rOut * 0.72, Math.sin(a2) * rOut * 0.72);
+            ctx.stroke();
+          }
+          if (layer.hasFlares) {
+            const stride = Math.max(1, Math.ceil(sym / maxFlaresPerLayer));
+            for (let k = 0; k < sym; k += stride) {
+              const a = k * stepAng;
+              drawHexNodeFlare(ctx, Math.cos(a) * rOut * 0.72, Math.sin(a) * rOut * 0.72, 2.8 * flareScale, hMain, satBase, alphaBase * 1.1, lineScale * 0.85);
+            }
+          }
+        } else if (layer.kind === 'torus-loops') {
+          const loopDist = rOut * 0.5;
+          const rx = rOut * 0.52;
+          const ry = rOut * 0.28 * (0.9 + Math.sin(elapsed * 0.55 + layer.breathPhase) * 0.14);
+          for (let k = 0; k < sym; k++) {
+            const a = k * stepAng;
+            const binVal = sampleMandalaFreq(k / sym);
+            const h = hexWrapHue(hueList[k % 2 === 0 ? 0 : 1] + layer.hueShiftLocal + (k / sym) * 52);
+            ctx.save();
+            ctx.rotate(a);
+            ctx.beginPath();
+            ctx.ellipse(loopDist * (1 + binVal * 0.08 * dyn), 0, rx * (1 + binVal * 0.06 * dyn), ry, 0, 0, Math.PI * 2);
+
+            if (layer.fillAlpha > 0.04) {
+              const lg = ctx.createRadialGradient(loopDist * 1.1, 0, ry * 0.1, loopDist, 0, rx);
+              lg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 68%, ${(layer.fillAlpha * 0.12 * layerAlpha).toFixed(3)})`);
+              lg.addColorStop(0.76, `hsla(${hexWrapHue(h + 24).toFixed(1)}, ${satBase}%, 58%, ${(layer.fillAlpha * 0.48 * layerAlpha).toFixed(3)})`);
+              lg.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 82%, ${(layer.fillAlpha * 0.15 * layerAlpha).toFixed(3)})`);
+              ctx.fillStyle = lg;
+              ctx.fill();
+            }
+
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 66%, ${(0.34 * layerAlpha * Math.min(1.2, vibrancy)).toFixed(3)})`;
+            ctx.lineWidth = lw * 3.0;
+            ctx.stroke();
+
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 32}%, 92%, ${(0.76 * layerAlpha).toFixed(3)})`;
+            ctx.lineWidth = lw * 0.92;
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (layer.hasFlares) {
+            const stride = Math.max(1, Math.ceil(sym / Math.min(16, maxFlaresPerLayer)));
+            for (let k = 0; k < sym; k += stride) {
+              const a = k * stepAng;
+              drawHexNodeFlare(ctx, Math.cos(a) * rOut, Math.sin(a) * rOut, 2.5 * flareScale, hueList[k % 2], satBase, 0.72 * layerAlpha, lineScale * 0.75);
+            }
+          }
+        } else if (layer.kind === 'chromatic-wedges') {
+          for (let k = 0; k < sym; k++) {
+            const a0 = k * stepAng;
+            const a1 = a0 + stepAng;
+            const binVal = sampleMandalaFreq(k / sym);
+            const h = isMono ? 215 : hexWrapHue(hueA + (k / sym) * 360);
+            const outerRMod = rOut * (0.94 + binVal * 0.08 * dyn);
+            ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 8 : 88}%, ${isMono ? 30 + (k % 3) * 18 : 54}%, ${(layer.fillAlpha * layerAlpha).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+            ctx.arc(0, 0, outerRMod, a0, a1);
+            ctx.lineTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+            ctx.closePath();
+            ctx.fill();
+
+            if (layer.hasOutline) {
+              ctx.strokeStyle = `rgba(6, 6, 12, ${(0.72 * layerAlpha).toFixed(3)})`;
+              ctx.lineWidth = lw * 1.1;
+              ctx.stroke();
+            }
+          }
+        } else if (layer.kind === 'chromatic-frames') {
+          const bandThick = Math.max(3 * lineScale, (rOut - rIn) * 0.14);
+          const halfSide = rOut * Math.cos(Math.PI / sym);
+          for (let k = 0; k < sym; k++) {
+            const a0 = k * stepAng;
+            const a1 = a0 + stepAng;
+            const h = isMono ? 215 : hexWrapHue(hueA + (k / sym) * 360 + layer.hueShiftLocal);
+            const ox0 = Math.cos(a0) * rOut;
+            const oy0 = Math.sin(a0) * rOut;
+            const ox1 = Math.cos(a1) * rOut;
+            const oy1 = Math.sin(a1) * rOut;
+            const inRad = Math.max(4, rOut - bandThick * (halfSide / Math.max(1, rOut) + 0.55));
+            const ix0 = Math.cos(a0) * inRad;
+            const iy0 = Math.sin(a0) * inRad;
+            const ix1 = Math.cos(a1) * inRad;
+            const iy1 = Math.sin(a1) * inRad;
+
+            ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 8 : 90}%, ${isMono ? 52 + (k % 2) * 26 : 56}%, ${(layer.fillAlpha * layerAlpha).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(ox0, oy0);
+            ctx.lineTo(ox1, oy1);
+            ctx.lineTo(ix1, iy1);
+            ctx.lineTo(ix0, iy0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = `rgba(4, 4, 10, ${(0.82 * layerAlpha).toFixed(3)})`;
+            ctx.lineWidth = lw * 1.15;
+            ctx.stroke();
+          }
+        } else if (layer.kind === 'ray-burst') {
+          const rayHue = layer.useGoldAccent && !isMono ? hueC : hueB;
+          for (let k = 0; k < sym; k++) {
+            const a = k * stepAng;
+            const binVal = sampleMandalaFreq(k / sym);
+            const rayR = rOut * (0.82 + binVal * 0.24 * dyn);
+            const rg = ctx.createLinearGradient(0, 0, Math.cos(a) * rayR, Math.sin(a) * rayR);
+            const ra = Math.min(0.45, (layer.fillAlpha + binVal * 0.2 * dyn) * layerAlpha);
+            rg.addColorStop(0, `hsla(${hexWrapHue(rayHue).toFixed(1)}, ${satBase}%, 88%, ${ra.toFixed(3)})`);
+            rg.addColorStop(0.55, `hsla(${hexWrapHue(rayHue + 22).toFixed(1)}, ${satBase}%, 60%, ${(ra * 0.35).toFixed(3)})`);
+            rg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.strokeStyle = rg;
+            ctx.lineWidth = lw * (1.2 + (k % 2 === 0 ? 1.0 : 0));
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+            ctx.lineTo(Math.cos(a) * rayR, Math.sin(a) * rayR);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // 3. Outer mystical frame rims (Golden Halo, Beaded Pearl Rim, White Truss Wheel, Halo Star Nodes)
+      const renderRim = (kind: MandalaRimKind, rimScale: number, rotMult: number) => {
+        if (kind === 'none') return;
+        const rr = unitR * cache.rimRadius * rimScale;
+        ctx.save();
+        ctx.rotate(elapsed * cache.rimRotSpeed * cache.rimRotDir * rotMult);
+
+        if (kind === 'golden-halo') {
+          ctx.globalCompositeOperation = 'lighter';
+          const gh = isMono ? 215 : hueC;
+          // Ornate double golden halo rings
+          ctx.strokeStyle = `hsla(${gh.toFixed(1)}, ${isMono ? 6 : 86}%, 62%, ${(0.34 * layerAlpha).toFixed(3)})`;
+          ctx.lineWidth = 7.5 * lineScale;
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = `hsla(${gh.toFixed(1)}, ${isMono ? 4 : 78}%, 88%, ${(0.88 * layerAlpha).toFixed(3)})`;
+          ctx.lineWidth = 1.6 * lineScale;
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = `hsla(${hexWrapHue(gh - 10).toFixed(1)}, ${isMono ? 4 : 72}%, 82%, ${(0.64 * layerAlpha).toFixed(3)})`;
+          ctx.lineWidth = 1.1 * lineScale;
+          ctx.beginPath();
+          ctx.arc(0, 0, rr * 0.945, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Tiny delicate ticks between double rings
+          const ticks = cache.baseSym * 3;
+          ctx.lineWidth = 0.8 * lineScale;
+          ctx.beginPath();
+          for (let i = 0; i < ticks; i++) {
+            const a = (i / ticks) * Math.PI * 2;
+            ctx.moveTo(Math.cos(a) * rr * 0.948, Math.sin(a) * rr * 0.948);
+            ctx.lineTo(Math.cos(a) * rr * 0.996, Math.sin(a) * rr * 0.996);
+          }
+          ctx.stroke();
+
+          // Cardinal radiant halo flares
+          const flareN = Math.max(8, Math.min(16, cache.baseSym));
+          for (let i = 0; i < flareN; i++) {
+            const a = (i / flareN) * Math.PI * 2;
+            const binVal = sampleMandalaFreq(i / flareN);
+            drawHexNodeFlare(ctx, Math.cos(a) * rr, Math.sin(a) * rr, (4.4 + binVal * 3.0 * dyn) * flareScale, gh, isMono ? 6 : 86, Math.min(1, 0.78 + binVal * 0.25) * layerAlpha, lineScale);
+          }
+        } else if (kind === 'beaded-pearl') {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = `rgba(248, 240, 232, ${(0.72 * layerAlpha).toFixed(3)})`;
+          ctx.lineWidth = 1.4 * lineScale;
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, rr * 0.938, 0, Math.PI * 2);
+          ctx.stroke();
+
+          const beadCount = Math.max(36, Math.min(72, cache.baseSym * 6));
+          const midR = rr * 0.969;
+          for (let i = 0; i < beadCount; i++) {
+            const a = (i / beadCount) * Math.PI * 2;
+            const binVal = sampleMandalaFreq(i / beadCount);
+            const br = (i % 2 === 0 ? 2.6 : 1.7) * lineScale * (1 + binVal * 0.28 * dyn);
+            const bx = Math.cos(a) * midR;
+            const by = Math.sin(a) * midR;
+            ctx.fillStyle = `hsla(${hexWrapHue(i % 2 === 0 ? hueC : 42).toFixed(1)}, ${isMono ? 4 : 38}%, 94%, ${(0.88 * layerAlpha).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(bx, by, br, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (kind === 'truss-wheel') {
+          // Iconic crisp white architectural triangular truss ring
+          ctx.globalCompositeOperation = 'source-over';
+          const innerR = rr * 0.89;
+          const segs = Math.max(12, Math.min(24, cache.baseSym));
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.92 * layerAlpha).toFixed(3)})`;
+          ctx.lineWidth = 2.0 * lineScale;
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 1.6 * lineScale;
+          ctx.beginPath();
+          ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.lineWidth = 1.55 * lineScale;
+          ctx.beginPath();
+          for (let i = 0; i < segs; i++) {
+            const a0 = (i / segs) * Math.PI * 2;
+            const aMid = ((i + 0.5) / segs) * Math.PI * 2;
+            const a1 = ((i + 1) / segs) * Math.PI * 2;
+            ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+            ctx.lineTo(Math.cos(aMid) * rr, Math.sin(aMid) * rr);
+            ctx.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
+            ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+            ctx.lineTo(Math.cos(a0) * rr, Math.sin(a0) * rr);
+          }
+          ctx.stroke();
+        } else if (kind === 'halo-nodes') {
+          ctx.globalCompositeOperation = 'lighter';
+          const nodeN = Math.max(6, Math.min(12, cache.baseSym));
+          const haloR = unitR * 0.115;
+          const ringH = isMono ? 215 : hueB;
+          const nodeH = isMono ? 215 : hueC;
+          for (let i = 0; i < nodeN; i++) {
+            const a = (i / nodeN) * Math.PI * 2;
+            const nx = Math.cos(a) * rr * 0.96;
+            const ny = Math.sin(a) * rr * 0.96;
+            const binVal = sampleMandalaFreq(i / nodeN);
+
+            ctx.strokeStyle = `hsla(${ringH.toFixed(1)}, ${isMono ? 6 : 64}%, 84%, ${(0.72 * layerAlpha).toFixed(3)})`;
+            ctx.lineWidth = 1.45 * lineScale;
+            ctx.beginPath();
+            ctx.arc(nx, ny, haloR * (1 + binVal * 0.08 * dyn), 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Delicate fan rays radiating inward from each ringed star node
+            ctx.strokeStyle = `hsla(${nodeH.toFixed(1)}, ${isMono ? 6 : 80}%, 72%, ${(0.34 * layerAlpha).toFixed(3)})`;
+            ctx.lineWidth = 0.72 * lineScale;
+            ctx.beginPath();
+            for (let r = -2; r <= 2; r++) {
+              const ra = a + Math.PI + r * 0.28;
+              ctx.moveTo(nx, ny);
+              ctx.lineTo(nx + Math.cos(ra) * haloR * 1.45, ny + Math.sin(ra) * haloR * 1.45);
+            }
+            ctx.stroke();
+
+            drawHexNodeFlare(ctx, nx, ny, (4.2 + binVal * 2.5 * dyn) * flareScale, nodeH, isMono ? 6 : 84, Math.min(1, 0.85 + binVal * 0.2) * layerAlpha, lineScale);
+          }
+        }
+        ctx.restore();
+      };
+
+      renderRim(cache.rimKind, 1.0, 1.0);
+      if (cache.secondaryRimKind !== 'none' && cache.secondaryRimKind !== cache.rimKind) {
+        renderRim(cache.secondaryRimKind, 1.06, -0.7);
+      }
+
+      // 4. Incandescent central mystical core
+      const coreR = unitR * cache.coreRadius * (1 + smoothBass * 0.14 * dyn + Math.min(0.16, beatImpulse * 0.1) * dyn);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const coreHue = isMono ? 215 : hueC;
+      const cg = ctx.createRadialGradient(0, 0, coreR * 0.04, 0, 0, coreR * 2.1);
+      cg.addColorStop(0, `hsla(${coreHue.toFixed(1)}, ${isMono ? 4 : 40}%, 98%, ${Math.min(1, 0.96 * layerAlpha).toFixed(3)})`);
+      cg.addColorStop(0.28, `hsla(${coreHue.toFixed(1)}, ${satBase}%, 74%, ${(0.68 * layerAlpha).toFixed(3)})`);
+      cg.addColorStop(0.65, `hsla(${hexWrapHue(hueA).toFixed(1)}, ${satBase}%, 52%, ${(0.22 * layerAlpha).toFixed(3)})`);
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (cache.coreStyle === 1) {
+        const innerN = Math.max(8, cache.baseSym);
+        for (let k = 0; k < innerN; k++) {
+          ctx.save();
+          ctx.rotate((k / innerN) * Math.PI * 2 - globalRot * 2.2);
+          drawLotusPetalPath(coreR * 0.14, coreR * 1.1, Math.PI / innerN, 0);
+          ctx.fillStyle = `hsla(${hexWrapHue(coreHue + k * (360 / innerN) * 0.18).toFixed(1)}, ${satBase}%, 78%, ${(0.58 * layerAlpha).toFixed(3)})`;
+          ctx.fill();
+          ctx.strokeStyle = `rgba(255, 250, 238, ${(0.72 * layerAlpha).toFixed(3)})`;
+          ctx.lineWidth = 0.75 * lineScale;
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (cache.coreStyle === 2) {
+        drawCrossStar(0, 0, coreR * 0.72, coreHue, Math.min(1, 0.9 * layerAlpha));
+      } else {
+        drawHexNodeFlare(ctx, 0, 0, coreR * 0.56, coreHue, satBase, Math.min(1, 0.92 * layerAlpha), lineScale);
+      }
+      ctx.restore();
+
+      ctx.restore(); // undo translate(cx, cy) & globalRot
+
+      // 5. Drifting mystical stardust & twinkling 4-point aurora star crosses
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const starLimit = Math.min(cache.stars.length, Math.max(54, Math.round(cache.stars.length * (0.62 + den * 0.38))));
+      const sparkBoost = 1 + smoothHigh * 0.75 * dyn + Math.min(0.85, beatImpulse * 0.5);
+      for (let i = 0; i < starLimit; i++) {
+        const st = cache.stars[i];
+        st.angle += st.angSpeed * safeDt * stepScale;
+        const sr = st.radius * unitR;
+        const sx = cx + Math.cos(st.angle) * sr;
+        const sy = cy + Math.sin(st.angle) * sr;
+        const tw = Math.pow(0.5 + 0.5 * Math.sin(elapsed * st.twinkleSpeed + st.twinklePhase), 1.9);
+        const sAlpha = Math.min(1, st.alpha * (0.26 + tw * 0.74) * sparkBoost * layerAlpha * Math.min(1.15, vibrancy));
+        if (sAlpha < 0.05) continue;
+        const sh = isMono ? 215 : hexWrapHue(hueC + st.hueOffset);
+        const r = Math.max(0.65, st.size * lineScale * (0.7 + tw * 0.6));
+        if (st.isCross && tw > 0.36) {
+          drawCrossStar(sx, sy, r * 1.45, sh, sAlpha);
+        } else {
+          ctx.fillStyle = `hsla(${sh.toFixed(1)}, ${isMono ? 4 : 34}%, 94%, ${sAlpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    } else if (mode === 36) {
+      // 37. Geometric Zen (Living Morphing Bauhaus Ribbons, Patchwork Quilt, Crystal Lattice, Pastel Mosaic, Relief Hexwall, Origami Wave & Voronoi Shards)
+      const s = seed + colorOffset * 73.9;
+      if (!sim.geomZenCaches) {
+        sim.geomZenCaches = {};
+      }
+      let cache = sim.geomZenCaches[colorOffset];
+      if (!cache || cache.seedKey !== s) {
+        cache = buildGeometricZenCache(s);
+        sim.geomZenCaches[colorOffset] = cache;
+      }
+
+      const safeDt = Math.min(0.05, Math.max(0.001, dtSec)) * (prefersReducedMotion ? 0.28 : 1);
+      const audioTempo = 1 + smoothBass * 0.42 * dyn + smoothMid * 0.28 * dyn + Math.min(0.65, beatImpulse) * 0.24 * dyn;
+      cache.simTime += safeDt * stepScale * audioTempo;
+      const elapsed = cache.simTime + s * 0.017;
+      const vibrancy = Math.max(0.42, glow);
+      const lineScale = Math.max(0.75, Math.min(1.6, minDim / 780));
+
+      const [pHue0, pSat0] = hexToHsl(palette[0]);
+      const [pHue1, pSat1] = hexToHsl(palette[1]);
+      const [pHue2] = hexToHsl(palette[2]);
+      const [pHue3] = hexToHsl(palette[3]);
+      const isMono = pSat0 < 8 && pSat1 < 8;
+      const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate + cache.hueBaseOffset * 0.25;
+
+      // Determine current & next morphing archetypes (silky continuous flow between styles!)
+      const pLen = cache.playlist.length;
+      const rawPhase = elapsed / cache.morphPeriodSec;
+      const idxA = ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
+      const idxB = (idxA + 1) % pLen;
+      const localFrac = rawPhase - Math.floor(rawPhase);
+      const transStart = 1 - cache.morphTransFrac;
+      let morphT = 0;
+      if (localFrac > transStart) {
+        const u = Math.min(1, Math.max(0, (localFrac - transStart) / cache.morphTransFrac));
+        morphT = u * u * (3 - 2 * u); // smoothstep dissolve
+      }
+      const archA = cache.playlist[idxA];
+      const archB = cache.playlist[idxB];
+
+      // Living shifting flow direction angle
+      const flowAngle = cache.flowAngleBase + Math.sin(elapsed * cache.flowSwingSpeed) * cache.flowSwingAmp;
+      const dirX = Math.cos(flowAngle);
+      const dirY = Math.sin(flowAngle);
+      const epiX = width * (cache.epiX + Math.sin(elapsed * 0.14 + s) * 0.16);
+      const epiY = height * (cache.epiY + Math.cos(elapsed * 0.11 + s * 0.5) * 0.14);
+
+      const moodPalettes: Array<Array<[number, number, number]>> = [
+        // 0: Midcentury Bauhaus (teal, terracotta, ruby, ochre, cream, deep slate)
+        [[184, 72, 42], [18, 86, 56], [344, 68, 48], [40, 88, 60], [38, 38, 88], [212, 52, 22]],
+        // 1: Sunset Crystal (magenta, coral, amber gold, crimson, teal, plum)
+        [[328, 82, 56], [10, 84, 62], [44, 92, 60], [350, 74, 46], [174, 68, 42], [282, 48, 28]],
+        // 2: Zen Pastel (dusty plum, sage, slate blue, warm ochre, soft rose, charcoal)
+        [[302, 34, 48], [164, 24, 52], [208, 30, 54], [36, 46, 54], [342, 42, 60], [215, 18, 24]],
+        // 3: Prism Rainbow (vibrant faceted spectrum)
+        [[345, 86, 56], [28, 92, 58], [52, 92, 56], [142, 74, 48], [194, 86, 52], [268, 78, 56]],
+      ];
+
+      const sampleZenColor = (t01: number, slot: number, alphaScale: number, lightMod = 0): string => {
+        if (isMono) {
+          const lum = Math.max(10, Math.min(96, 20 + ((t01 * 58 + slot * 14) % 72) + lightMod));
+          return `hsla(212, 6%, ${lum.toFixed(1)}%, ${Math.max(0, Math.min(1, alphaScale)).toFixed(3)})`;
+        }
+        if (pIdx > 0) {
+          const pHues = [pHue0, pHue1, pHue2, pHue3];
+          const baseH = pHues[((slot % 4) + 4) % 4];
+          const h = hexWrapHue(baseH + (t01 - 0.5) * 65 + hueDrift * 0.65);
+          const lum = Math.max(14, Math.min(90, 48 + Math.sin(t01 * Math.PI * 2) * 14 + lightMod));
+          const sat = Math.min(96, Math.max(38, 70 + vibrancy * 12));
+          return `hsla(${h.toFixed(1)}, ${sat.toFixed(1)}%, ${lum.toFixed(1)}%, ${Math.max(0, Math.min(1, alphaScale)).toFixed(3)})`;
+        }
+        if (cache.colorMood === 3) {
+          const h = hexWrapHue(t01 * 360 + slot * 28 + hueDrift);
+          const lum = Math.max(12, Math.min(92, 50 + lightMod));
+          const sat = Math.min(98, Math.max(62, 82 + vibrancy * 10));
+          return `hsla(${h.toFixed(1)}, ${sat.toFixed(1)}%, ${lum.toFixed(1)}%, ${Math.max(0, Math.min(1, alphaScale)).toFixed(3)})`;
+        }
+        const pal = moodPalettes[cache.colorMood];
+        const c = pal[((slot % pal.length) + pal.length) % pal.length];
+        const h = hexWrapHue(c[0] + (t01 - 0.5) * 26 + hueDrift * 0.45);
+        const sat = Math.min(96, Math.max(16, c[1] * (0.85 + Math.min(0.3, vibrancy * 0.2))));
+        const lum = Math.max(10, Math.min(94, c[2] + lightMod));
+        return `hsla(${h.toFixed(1)}, ${sat.toFixed(1)}%, ${lum.toFixed(1)}%, ${Math.max(0, Math.min(1, alphaScale)).toFixed(3)})`;
+      };
+
+      const isOverlay = colorOffset > 0 || hasCustomBackdrop;
+      const densityFactor = 0.72 + den * 0.34;
+      const baseCols = Math.max(10, Math.min(24, Math.round(cache.gridCols * densityFactor)));
+      const baseRows = Math.max(6, Math.min(16, Math.round(cache.gridRows * densityFactor)));
+      const cellW = width / baseCols;
+      const cellH = height / baseRows;
+
+      const renderZenArch = (arch: GeomZenArchetype, archAlpha: number) => {
+        if (archAlpha <= 0.015) return;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, archAlpha * layerAlpha));
+
+        if (!isOverlay) {
+          if (arch === 'crystal-lattice' || arch === 'voronoi-shards') {
+            ctx.fillStyle = arch === 'crystal-lattice' ? '#07050a' : '#05060b';
+            ctx.fillRect(0, 0, width, height);
+          } else if (arch === 'origami-wave') {
+            const bgG = ctx.createLinearGradient(0, 0, width, height);
+            bgG.addColorStop(0, sampleZenColor(0.08, 4, 1, -24));
+            bgG.addColorStop(1, sampleZenColor(0.55, 5, 1, -18));
+            ctx.fillStyle = bgG;
+            ctx.fillRect(0, 0, width, height);
+          } else {
+            ctx.fillStyle = isMono ? '#11141b' : sampleZenColor(0.15, 5, 1, -16);
+            ctx.fillRect(0, 0, width, height);
+          }
+        }
+
+        if (arch === 'bauhaus-kinetic') {
+          const maxDim = Math.max(width, height);
+          const zoom = cache.scaleMult * (1 + smoothBass * 0.035 * dyn);
+          for (let i = 0; i < cache.ribbons.length; i++) {
+            const rb = cache.ribbons[i];
+            const drift = Math.sin(elapsed * rb.driftSpeed + rb.driftPhase);
+            const cxR = rb.xFrac * width + drift * dirX * width * 0.14;
+            const cyR = rb.yFrac * height + Math.cos(elapsed * rb.driftSpeed * 0.8 + rb.driftPhase) * dirY * height * 0.14;
+            const ang = rb.angle + elapsed * rb.angSpeed + Math.sin(elapsed * 0.25 + rb.driftPhase) * 0.2;
+            const rw = rb.wFrac * maxDim * zoom;
+            const rh = rb.hFrac * maxDim * zoom * (1 + smoothBass * 0.12 * dyn);
+
+            ctx.save();
+            ctx.translate(cxR, cyR);
+            ctx.rotate(ang);
+
+            if (rb.kind === 0) {
+              // Sweeping curved Bauhaus ribbon band with rich gradient shading
+              const g = ctx.createLinearGradient(-rw * 0.5, 0, rw * 0.5, 0);
+              const tVal = (i * 0.13 + elapsed * 0.04) % 1;
+              g.addColorStop(0, sampleZenColor(tVal, rb.colorSlot, rb.alpha * 0.85, -10));
+              g.addColorStop(0.5, sampleZenColor((tVal + 0.18) % 1, rb.colorSlot + 1, rb.alpha, 10));
+              g.addColorStop(1, sampleZenColor((tVal + 0.36) % 1, rb.colorSlot, rb.alpha * 0.72, -12));
+              ctx.fillStyle = g;
+              const bend = Math.sin(elapsed * 0.45 + rb.driftPhase) * rb.curveAmp * rh * 2.2;
+              ctx.beginPath();
+              ctx.moveTo(-rw * 0.5, -rh * 0.5);
+              ctx.quadraticCurveTo(0, -rh * 0.5 + bend, rw * 0.5, -rh * 0.32);
+              ctx.lineTo(rw * 0.5, rh * 0.32);
+              ctx.quadraticCurveTo(0, rh * 0.5 + bend, -rw * 0.5, rh * 0.5);
+              ctx.closePath();
+              ctx.fill();
+            } else if (rb.kind === 1) {
+              // Bold Bauhaus circle / half-ring / focal core disc
+              const rad = rw * 0.42;
+              ctx.fillStyle = sampleZenColor((i * 0.19 + elapsed * 0.05) % 1, rb.colorSlot, rb.alpha, i % 3 === 0 ? -18 : 6);
+              ctx.beginPath();
+              if (i % 2 === 0) {
+                ctx.arc(0, 0, rad, 0, Math.PI * 2);
+              } else {
+                const startA = elapsed * rb.angSpeed * 2.5;
+                ctx.arc(0, 0, rad, startA, startA + Math.PI * 1.18);
+                ctx.arc(0, 0, rad * 0.48, startA + Math.PI * 1.18, startA, true);
+                ctx.closePath();
+              }
+              ctx.fill();
+            } else if (rb.kind === 2) {
+              // Architectural diagonal wedge beam
+              ctx.fillStyle = sampleZenColor((i * 0.17 + elapsed * 0.03) % 1, rb.colorSlot, rb.alpha, 2);
+              ctx.beginPath();
+              ctx.moveTo(-rw * 0.55, -rh * 0.5);
+              ctx.lineTo(rw * 0.55, -rh * 0.25);
+              ctx.lineTo(rw * 0.5, rh * 0.5);
+              ctx.lineTo(-rw * 0.52, rh * 0.3);
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              // Crisp white architectural sightline
+              ctx.strokeStyle = isMono ? 'rgba(240,244,250,0.68)' : `rgba(255, 252, 246, ${(0.58 + smoothHigh * 0.28 * dyn).toFixed(3)})`;
+              ctx.lineWidth = Math.max(0.8, 1.45 * lineScale);
+              ctx.beginPath();
+              ctx.moveTo(-rw * 0.65, 0);
+              ctx.lineTo(rw * 0.65, 0);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        } else if (arch === 'patchwork-quilt') {
+          const pad = 1;
+          for (let r = 0; r < baseRows; r++) {
+            for (let c = 0; c < baseCols; c++) {
+              const meta = cache.tileMeta[(r * 31 + c) % cache.tileMeta.length];
+              const px = c * cellW;
+              const py = r * cellH;
+              const wave = 0.5 + 0.5 * Math.sin(((c * dirX + r * dirY) * 0.52) - elapsed * cache.waveSpeed * 1.4 + meta.seedA * 2.4);
+              const tVal = (wave * 0.72 + meta.seedB * 0.28 + elapsed * 0.03) % 1;
+              const slot = Math.floor((meta.seedA * 6 + Math.floor(elapsed * meta.flipSpeed * 0.45)) % 6);
+              const lMod = (wave - 0.5) * 20 + smoothMid * 8 * dyn;
+
+              // Base square color
+              ctx.fillStyle = sampleZenColor(tVal, slot, isOverlay ? 0.62 : 0.96, lMod);
+              ctx.fillRect(px - 0.4, py - 0.4, cellW + 0.8, cellH + 0.8);
+
+              // Geometric interior subdivision (quarter-circle, diagonal split, flowing wave fold, inner rectangle)
+              const subMode = (meta.variant + Math.floor(elapsed * meta.flipSpeed * 0.25)) % 4;
+              ctx.fillStyle = sampleZenColor((tVal + 0.34) % 1, slot + 2, isOverlay ? 0.58 : 0.92, -lMod * 0.6);
+              ctx.beginPath();
+              if (subMode === 0) {
+                const rad = Math.min(cellW, cellH) * (0.72 + Math.sin(elapsed * 0.8 + meta.jitterPhase) * 0.16);
+                ctx.moveTo(px, py);
+                ctx.arc(px, py, rad, 0, Math.PI * 0.5);
+                ctx.closePath();
+              } else if (subMode === 1) {
+                ctx.moveTo(px, py);
+                ctx.lineTo(px + cellW + pad, py);
+                ctx.lineTo(px, py + cellH + pad);
+                ctx.closePath();
+              } else if (subMode === 2) {
+                const bend = Math.sin(elapsed * 0.7 + c * 0.6 + r * 0.4) * cellH * 0.36;
+                ctx.moveTo(px, py + cellH * 0.5 + bend);
+                ctx.quadraticCurveTo(px + cellW * 0.5, py + cellH * 0.5 - bend * 1.4, px + cellW, py + cellH * 0.5 + bend * 0.4);
+                ctx.lineTo(px + cellW, py + cellH);
+                ctx.lineTo(px, py + cellH);
+                ctx.closePath();
+              } else {
+                const rw = cellW * (0.35 + wave * 0.42);
+                const rh = cellH * (0.35 + (1 - wave) * 0.42);
+                ctx.rect(px + (meta.seedB > 0.5 ? 0 : cellW - rw), py + (meta.seedA > 0.5 ? 0 : cellH - rh), rw, rh);
+              }
+              ctx.fill();
+            }
+          }
+        } else if (arch === 'crystal-lattice') {
+          const cols = baseCols + 2;
+          const rows = baseRows + 2;
+          const cw = width / (cols - 2);
+          const ch = height / (rows - 2);
+
+          // Glowing lit triangular clusters drifting smoothly across dark wireframe lattice
+          for (let r = -1; r < rows - 1; r++) {
+            const rowOff = (r & 1) ? cw * 0.5 : 0;
+            for (let c = -1; c < cols - 1; c++) {
+              const meta = cache.tileMeta[((r + 4) * 29 + c + 4) % cache.tileMeta.length];
+              const x0 = c * cw + rowOff;
+              const y0 = r * ch;
+              const cxT = x0 + cw * 0.5;
+              const cyT = y0 + ch * 0.5;
+              const distNorm = Math.hypot((cxT - epiX) / width, (cyT - epiY) / height);
+              const wave = Math.sin(((cxT * dirX + cyT * dirY) / minDim) * 5.2 - elapsed * cache.waveSpeed * 1.5);
+              const energy = Math.max(0, Math.sin(wave * 1.4 + meta.seedA * 3.1) * 0.7 + (1 - Math.min(1, distNorm * 1.35)) * 0.55 + smoothBass * 0.25 * dyn);
+
+              // Sub-triangles inside each quad cell
+              const tris: Array<[number, number, number, number, number, number]> = [
+                [x0, y0, x0 + cw, y0, x0 + cw * 0.5, y0 + ch],
+                [x0, y0, x0 + cw * 0.5, y0 + ch, x0 - cw * 0.5, y0 + ch],
+              ];
+              for (let ti = 0; ti < 2; ti++) {
+                const tr = tris[ti];
+                const lit = energy * (ti === 0 ? 1 : 0.78) * (0.5 + 0.5 * Math.sin(elapsed * meta.flipSpeed * 1.6 + meta.seedB * 6.28));
+                if (lit > 0.26) {
+                  const tHue = (distNorm * 0.85 + ti * 0.14 + elapsed * 0.03 + meta.seedA * 0.15) % 1;
+                  const fillA = Math.min(0.92, (lit - 0.18) * 1.05 * (isOverlay ? 0.65 : 1));
+                  ctx.fillStyle = sampleZenColor(tHue, (c + r + ti) % 5, fillA, (lit - 0.5) * 32);
+                  ctx.beginPath();
+                  ctx.moveTo(tr[0], tr[1]);
+                  ctx.lineTo(tr[2], tr[3]);
+                  ctx.lineTo(tr[4], tr[5]);
+                  ctx.closePath();
+                  ctx.fill();
+                }
+              }
+            }
+          }
+
+          // Fine crisp white wireframe grid + glowing vertex dots
+          const wireA = Math.min(0.68, (0.28 + smoothHigh * 0.24 * dyn) * Math.min(1.2, vibrancy));
+          ctx.strokeStyle = `rgba(255, 250, 248, ${wireA.toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.55, 0.75 * lineScale);
+          ctx.beginPath();
+          for (let r = -1; r < rows - 1; r++) {
+            const rowOff = (r & 1) ? cw * 0.5 : 0;
+            const y0 = r * ch;
+            ctx.moveTo(-cw, y0);
+            ctx.lineTo(width + cw, y0);
+            for (let c = -1; c < cols; c++) {
+              const x0 = c * cw + rowOff;
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(x0 + cw * 0.5, y0 + ch);
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(x0 - cw * 0.5, y0 + ch);
+            }
+          }
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(255, 252, 248, ${Math.min(0.95, wireA * 2.1 + Math.min(0.3, beatImpulse * 0.2)).toFixed(3)})`;
+          const dotR = Math.max(1.0, 1.55 * lineScale * (1 + smoothHigh * 0.35 * dyn));
+          for (let r = 0; r <= rows - 2; r++) {
+            const rowOff = (r & 1) ? cw * 0.5 : 0;
+            const y0 = r * ch;
+            for (let c = -1; c <= cols - 2; c++) {
+              const x0 = c * cw + rowOff;
+              ctx.beginPath();
+              ctx.arc(x0, y0, dotR, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (arch === 'pastel-mosaic') {
+          const triW = cellW * 1.05;
+          const triH = cellH * 1.05;
+          const cols = Math.ceil(width / triW) + 2;
+          const rows = Math.ceil(height / triH) + 2;
+          for (let r = -1; r < rows; r++) {
+            const rowOff = (r & 1) ? triW * 0.5 : 0;
+            const y0 = r * triH;
+            for (let c = -1; c < cols; c++) {
+              const x0 = c * triW + rowOff;
+              for (let ti = 0; ti < 2; ti++) {
+                const meta = cache.tileMeta[((r + 3) * 37 + (c + 3) * 2 + ti) % cache.tileMeta.length];
+                const wave = 0.5 + 0.5 * Math.sin(((c * dirX + r * dirY) * 0.42 + ti * 0.35) - elapsed * cache.waveSpeed * 0.9);
+                const driftSlot = Math.floor((wave * 4.5 + meta.seedA * 3 + elapsed * 0.08) % 6);
+                const tVal = (wave * 0.65 + meta.seedB * 0.35 + elapsed * 0.025) % 1;
+                const lMod = (meta.seedB - 0.5) * 18 + Math.sin(elapsed * 0.6 + meta.jitterPhase) * 8;
+                ctx.fillStyle = sampleZenColor(tVal, driftSlot, isOverlay ? 0.58 : 0.98, lMod);
+                ctx.beginPath();
+                if (ti === 0) {
+                  ctx.moveTo(x0, y0 + triH);
+                  ctx.lineTo(x0 + triW * 0.5, y0);
+                  ctx.lineTo(x0 + triW, y0 + triH);
+                } else {
+                  ctx.moveTo(x0 + triW * 0.5, y0);
+                  ctx.lineTo(x0 + triW * 1.5, y0);
+                  ctx.lineTo(x0 + triW, y0 + triH);
+                }
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
+          }
+        } else if (arch === 'relief-hexwall') {
+          // 3D raised isometric hexagonal pyramids with beveled highlight edges & directional shading
+          const hexR = Math.max(28, minDim / (Math.max(5.5, baseRows * 0.72)));
+          const dx = hexR * 1.732;
+          const dy = hexR * 1.5;
+          const cols = Math.ceil(width / dx) + 2;
+          const rows = Math.ceil(height / dy) + 2;
+          const lightAngle = flowAngle * 0.55 + Math.sin(elapsed * 0.25) * 0.6;
+          const lx = Math.cos(lightAngle);
+          const ly = Math.sin(lightAngle);
+
+          for (let r = -1; r < rows; r++) {
+            const xOff = (r & 1) ? dx * 0.5 : 0;
+            const cyH = r * dy;
+            for (let c = -1; c < cols; c++) {
+              const cxH = c * dx + xOff;
+              const meta = cache.tileMeta[((r + 3) * 23 + c + 3) % cache.tileMeta.length];
+              const wave = 0.5 + 0.5 * Math.sin(((cxH * dirX + cyH * dirY) / minDim) * 3.2 - elapsed * cache.waveSpeed * 1.15 + meta.seedA * 1.2);
+              const elev = (wave * 0.8 + smoothBass * 0.35 * dyn) * (meta.seedB > 0.3 ? 1 : 0.45);
+              const apexX = cxH + lx * hexR * 0.14 * elev + Math.sin(elapsed * 0.8 + meta.jitterPhase) * hexR * 0.08;
+              const apexY = cyH + ly * hexR * 0.14 * elev - hexR * 0.16 * elev;
+              const tHue = (((cxH / width) * 0.75 + (cyH / height) * 0.35 + elapsed * 0.035 + meta.hueJitter / 360) % 1 + 1) % 1;
+              const slot = Math.floor(tHue * 6) % 6;
+
+              for (let k = 0; k < 6; k++) {
+                const a0 = (k / 6) * Math.PI * 2 + Math.PI / 6;
+                const a1 = ((k + 1) / 6) * Math.PI * 2 + Math.PI / 6;
+                const vx0 = cxH + Math.cos(a0) * hexR;
+                const vy0 = cyH + Math.sin(a0) * hexR;
+                const vx1 = cxH + Math.cos(a1) * hexR;
+                const vy1 = cyH + Math.sin(a1) * hexR;
+                const midA = (a0 + a1) * 0.5;
+                const dot = Math.cos(midA) * lx + Math.sin(midA) * ly;
+                const lMod = dot * (24 + elev * 12) + smoothHigh * 8 * dyn;
+
+                ctx.fillStyle = sampleZenColor(tHue, slot, isOverlay ? 0.62 : 0.96, lMod);
+                ctx.beginPath();
+                ctx.moveTo(apexX, apexY);
+                ctx.lineTo(vx0, vy0);
+                ctx.lineTo(vx1, vy1);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = `rgba(255, 255, 255, ${(0.22 + Math.max(0, dot) * 0.48 + smoothHigh * 0.16 * dyn).toFixed(3)})`;
+                ctx.lineWidth = Math.max(0.65, 1.05 * lineScale);
+                ctx.stroke();
+              }
+            }
+          }
+        } else if (arch === 'origami-wave') {
+          // 3D folded origami spikes twisting outward from a drifting focal epicenter
+          const step = Math.max(36, minDim / Math.max(8, baseRows * 1.15));
+          const cols = Math.ceil(width / step) + 2;
+          const rows = Math.ceil(height / step) + 2;
+          for (let r = -1; r < rows; r++) {
+            const xOff = (r & 1) ? step * 0.5 : 0;
+            for (let c = -1; c < cols; c++) {
+              const bx = c * step + xOff;
+              const by = r * step * 0.88;
+              const vx = bx - epiX;
+              const vy = by - epiY;
+              const dist = Math.hypot(vx, vy) || 1;
+              const distN = dist / (minDim * 0.72);
+              const meta = cache.tileMeta[((r + 3) * 31 + c + 3) % cache.tileMeta.length];
+              const ripple = 0.5 + 0.5 * Math.sin(distN * 7.2 - elapsed * cache.waveSpeed * 1.9 + Math.atan2(vy, vx) * 2);
+              const spikeLen = step * (0.28 + ripple * 0.88 + smoothBass * 0.42 * dyn) * Math.min(1.2, 0.35 + distN * 0.85);
+              const tipX = bx + (vx / dist) * spikeLen;
+              const tipY = by + (vy / dist) * spikeLen;
+              const perpX = -vy / dist;
+              const perpY = vx / dist;
+              const baseW = step * 0.52;
+              const ax = bx + perpX * baseW;
+              const ay = by + perpY * baseW;
+              const cxP = bx - perpX * baseW;
+              const cyP = by - perpY * baseW;
+
+              const angHue = ((Math.atan2(vy, vx) / (Math.PI * 2) + 0.5 + elapsed * 0.03 + distN * 0.12) % 1 + 1) % 1;
+              const darkCore = Math.max(0, 1 - distN * 2.1);
+              const slot = Math.floor(angHue * 6) % 6;
+
+              // Lit origami face
+              ctx.fillStyle = sampleZenColor(angHue, slot, isOverlay ? 0.6 : 0.96, 18 - darkCore * 38 + (meta.seedA - 0.5) * 14);
+              ctx.beginPath();
+              ctx.moveTo(ax, ay);
+              ctx.lineTo(tipX, tipY);
+              ctx.lineTo(bx, by);
+              ctx.closePath();
+              ctx.fill();
+
+              // Folded shadow origami face
+              ctx.fillStyle = sampleZenColor(angHue, slot, isOverlay ? 0.55 : 0.94, -18 - darkCore * 34);
+              ctx.beginPath();
+              ctx.moveTo(cxP, cyP);
+              ctx.lineTo(tipX, tipY);
+              ctx.lineTo(bx, by);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        } else {
+          // 'voronoi-shards' — living low-poly crystal mesh with animated drifting vertices
+          const cols = Math.min(20, baseCols + 2);
+          const rows = Math.min(14, baseRows + 2);
+          const cw = width / (cols - 1);
+          const ch = height / (rows - 1);
+          const vxArr: number[] = new Array(cols * rows);
+          const vyArr: number[] = new Array(cols * rows);
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const i = r * cols + c;
+              const edgeX = c === 0 || c === cols - 1;
+              const edgeY = r === 0 || r === rows - 1;
+              const meta = cache.tileMeta[i % cache.tileMeta.length];
+              const wobbleX = edgeX ? 0 : (meta.jitterX + Math.sin(elapsed * 0.55 + meta.jitterPhase + r * 0.6) * 0.34) * cw;
+              const wobbleY = edgeY ? 0 : (meta.jitterY + Math.cos(elapsed * 0.48 + meta.jitterPhase + c * 0.5) * 0.34) * ch;
+              vxArr[i] = c * cw + wobbleX;
+              vyArr[i] = r * ch + wobbleY;
+            }
+          }
+
+          for (let r = 0; r < rows - 1; r++) {
+            for (let c = 0; c < cols - 1; c++) {
+              const i00 = r * cols + c;
+              const i10 = i00 + 1;
+              const i01 = i00 + cols;
+              const i11 = i01 + 1;
+              const flip = ((r + c) & 1) === 0;
+              const tris: Array<[number, number, number]> = flip
+                ? [[i00, i10, i11], [i00, i11, i01]]
+                : [[i00, i10, i01], [i10, i11, i01]];
+
+              for (let ti = 0; ti < 2; ti++) {
+                const [a, b, d] = tris[ti];
+                const midX = (vxArr[a] + vxArr[b] + vxArr[d]) / 3;
+                const midY = (vyArr[a] + vyArr[b] + vyArr[d]) / 3;
+                const meta = cache.tileMeta[(i00 * 2 + ti) % cache.tileMeta.length];
+                const swirl = 0.5 + 0.5 * Math.sin(((midX * dirX + midY * dirY) / minDim) * 4.4 - elapsed * cache.waveSpeed * 1.15);
+                const focalBoost = Math.max(0, 1 - Math.hypot((midX - epiX) / width, (midY - epiY) / height) * 1.7);
+                const tVal = (swirl * 0.68 + meta.seedA * 0.32 + elapsed * 0.04) % 1;
+                const lMod = (meta.seedB - 0.5) * 28 + focalBoost * 24 + smoothHigh * 10 * dyn - (swirl < 0.2 ? 22 : 0);
+
+                ctx.fillStyle = sampleZenColor(tVal, Math.floor((tVal * 6) % 6), isOverlay ? 0.64 : 0.96, lMod);
+                ctx.beginPath();
+                ctx.moveTo(vxArr[a], vyArr[a]);
+                ctx.lineTo(vxArr[b], vyArr[b]);
+                ctx.lineTo(vxArr[d], vyArr[d]);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = `rgba(255, 255, 255, ${(0.08 + focalBoost * 0.16).toFixed(3)})`;
+                ctx.lineWidth = Math.max(0.45, 0.55 * lineScale);
+                ctx.stroke();
+              }
+            }
+          }
+        }
+
+        ctx.restore();
+      };
+
+      // Render primary archetype + smoothly morph into next archetype with cross-fade!
+      if (morphT <= 0.005) {
+        renderZenArch(archA, 1.0);
+      } else {
+        renderZenArch(archA, 1.0 - morphT * 0.92);
+        renderZenArch(archB, morphT);
+      }
+
+      // Subtle drifting Zen ambient vignette for depth (skipped in mix/custom backdrop modes)
+      if (!isOverlay) {
+        const vig = ctx.createRadialGradient(width * 0.5, height * 0.5, minDim * 0.3, width * 0.5, height * 0.5, Math.max(width, height) * 0.78);
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(1, 'rgba(4, 4, 10, 0.36)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, width, height);
+      }
     }
 
     ctx.restore();

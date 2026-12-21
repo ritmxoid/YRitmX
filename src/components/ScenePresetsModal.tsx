@@ -3,14 +3,16 @@ import {
   Check,
   Cloud,
   CloudOff,
+  Download,
   HardDrive,
   Loader2,
   Mail,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
-import { FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { PALETTES, VIZ_MODES } from '../constants/visualizer';
 import { useI18n } from '../i18n/I18nContext';
 import { getOfflineMessages } from '../i18n/offlineMessages';
@@ -35,6 +37,8 @@ interface ScenePresetsModalProps {
   onClose: () => void;
   onSavePreset: (name: string) => Promise<boolean>;
   onApplyPreset: (preset: ScenePreset) => void;
+  onDownloadPreset: (preset: ScenePreset) => void;
+  onImportPresetFile: (file: File) => Promise<void>;
   onDeletePreset: (presetId: string) => Promise<void>;
   onSignInGoogleCloud: () => Promise<{ ok: boolean; errorMsg?: string }>;
   onSignInEmailCloud: (
@@ -62,6 +66,8 @@ export function ScenePresetsModal({
   onClose,
   onSavePreset,
   onApplyPreset,
+  onDownloadPreset,
+  onImportPresetFile,
   onDeletePreset,
   onSignInGoogleCloud,
   onSignInEmailCloud,
@@ -72,15 +78,31 @@ export function ScenePresetsModal({
   const presetT = getPresetMessages(lang);
   const offlineT = getOfflineMessages(lang);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [importingFile, setImportingFile] = useState(false);
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const triggerImportPicker = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingFile(true);
+    void onImportPresetFile(file).finally(() => {
+      setImportingFile(false);
+    });
+  };
 
   useEffect(() => {
     if (!isOpen) {
@@ -411,18 +433,41 @@ export function ScenePresetsModal({
         </div>
 
         {/* Saved Presets List */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".txt,.json,text/plain,application/json"
+          className="hidden"
+          onChange={handleFileChange}
+        />
         <div className="flex items-center justify-between px-0.5 shrink-0">
-          <span className="text-xs font-semibold text-gray-300">{presetT.listSectionTitle}</span>
+          <span className="text-xs font-semibold text-gray-300 truncate">{presetT.listSectionTitle}</span>
           <span className="text-[11px] text-gray-500 font-mono tabular-nums">{presets.length}</span>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
           {presets.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-6 text-center space-y-1">
-              <p className="text-xs font-semibold text-gray-300">{presetT.emptyStateTitle}</p>
-              <p className="text-[11px] text-gray-500 leading-relaxed">
-                {presetT.emptyStateHint}
-              </p>
+            <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-6 text-center space-y-2.5">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-gray-300">{presetT.emptyStateTitle}</p>
+                <p className="text-[11px] text-gray-500 leading-relaxed">
+                  {presetT.emptyStateHint}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={importingFile}
+                onClick={triggerImportPicker}
+                title={presetT.uploadTitle}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-semibold text-gray-100 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60 transition"
+              >
+                {importingFile ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                )}
+                <span>{presetT.uploadBtn}</span>
+              </button>
             </div>
           ) : (
             presets.map((preset) => {
@@ -463,7 +508,7 @@ export function ScenePresetsModal({
                     }}
                     className="flex-1 min-w-0 min-h-[52px] px-1.5 py-1 text-left flex items-center gap-3 cursor-pointer rounded-xl"
                   >
-                    <div className="relative w-[76px] h-[48px] rounded-xl overflow-hidden bg-black/55 border border-white/15 shrink-0 shadow-sm">
+                    <div className="relative w-[56px] sm:w-[76px] h-[44px] sm:h-[48px] rounded-xl overflow-hidden bg-black/55 border border-white/15 shrink-0 shadow-sm">
                       {thumbUrl ? (
                         <img
                           src={thumbUrl}
@@ -520,7 +565,7 @@ export function ScenePresetsModal({
                           setConfirmDeleteId(null);
                         });
                       }}
-                      className="min-h-[44px] px-3 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                      className="min-h-[40px] px-3 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
                     >
                       {isDeleting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -529,15 +574,40 @@ export function ScenePresetsModal({
                       )}
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      aria-label={`${presetT.deleteTitle}: ${preset.name}`}
-                      title={presetT.deleteTitle}
-                      onClick={() => setConfirmDeleteId(preset.id)}
-                      className="min-h-[44px] min-w-[44px] rounded-xl text-gray-400 hover:text-red-400 hover:bg-white/10 flex items-center justify-center transition cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={importingFile}
+                        aria-label={presetT.uploadTitle}
+                        title={presetT.uploadTitle}
+                        onClick={triggerImportPicker}
+                        className="min-h-[40px] min-w-[36px] sm:min-w-[40px] rounded-xl text-gray-400 hover:text-purple-300 hover:bg-white/10 flex items-center justify-center transition cursor-pointer shrink-0 disabled:opacity-50"
+                      >
+                        {importingFile ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Upload className="w-4 h-4" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`${presetT.downloadTitle}: ${preset.name}`}
+                        title={presetT.downloadTitle}
+                        onClick={() => onDownloadPreset(preset)}
+                        className="min-h-[40px] min-w-[36px] sm:min-w-[40px] rounded-xl text-gray-400 hover:text-emerald-300 hover:bg-white/10 flex items-center justify-center transition cursor-pointer shrink-0"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`${presetT.deleteTitle}: ${preset.name}`}
+                        title={presetT.deleteTitle}
+                        onClick={() => setConfirmDeleteId(preset.id)}
+                        className="min-h-[40px] min-w-[36px] sm:min-w-[40px] rounded-xl text-gray-400 hover:text-red-400 hover:bg-white/10 flex items-center justify-center transition cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   )}
                 </div>
               );

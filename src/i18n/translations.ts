@@ -431,6 +431,8 @@ const en: Translations = {
     '33. Neural Network',
     '34. Singularity',
     '35. Magic Smoke',
+    '36. Mandala',
+    '37. Geometric Zen',
   ],
   palettes: [
     'Neon Purple',
@@ -695,6 +697,8 @@ const ru: Translations = {
     '33. Нейронная сеть',
     '34. Сингулярность',
     '35. Магический дым',
+    '36. Мандала',
+    '37. Геометрический Дзен',
   ],
   palettes: [
     'Неоновый Пурпур',
@@ -959,6 +963,8 @@ const uk: Translations = {
     '33. Нейронна мережа',
     '34. Сингулярність',
     '35. Магічний дим',
+    '36. Мандала',
+    '37. Геометричний Дзен',
   ],
   palettes: [
     'Неоновий Пурпур',
@@ -1223,6 +1229,8 @@ const es: Translations = {
     '33. Red neuronal',
     '34. Singularidad',
     '35. Humo mágico',
+    '36. Mandala',
+    '37. Zen Geométrico',
   ],
   palettes: [
     'Púrpura Neón',
@@ -1487,6 +1495,8 @@ const fr: Translations = {
     '33. Réseau neuronal',
     '34. Singularité',
     '35. Fumée magique',
+    '36. Mandala',
+    '37. Zen Géométrique',
   ],
   palettes: [
     'Pourpre Néon',
@@ -1751,6 +1761,8 @@ const de: Translations = {
     '33. Neuronales Netz',
     '34. Singularität',
     '35. Magischer Rauch',
+    '36. Mandala',
+    '37. Geometrisches Zen',
   ],
   palettes: [
     'Neon-Violett',
@@ -2015,6 +2027,8 @@ const it: Translations = {
     '33. Rete neurale',
     '34. Singolarità',
     '35. Fumo magico',
+    '36. Mandala',
+    '37. Zen Geometrico',
   ],
   palettes: [
     'Viola Neon',
@@ -2279,6 +2293,8 @@ const pt: Translations = {
     '33. Rede neural',
     '34. Singularidade',
     '35. Fumaça mágica',
+    '36. Mandala',
+    '37. Zen Geométrico',
   ],
   palettes: [
     'Roxo Neon',
@@ -2543,6 +2559,8 @@ const zh: Translations = {
     '33. 神经网络',
     '34. 奇点',
     '35. 魔法烟雾',
+    '36. 曼陀罗',
+    '37. 几何禅意',
   ],
   palettes: [
     '霓虹紫魅',
@@ -2807,6 +2825,8 @@ const ja: Translations = {
     '33. ニューラルネットワーク',
     '34. シンギュラリティ',
     '35. マジックスモーク',
+    '36. 曼荼羅',
+    '37. 幾何学ゼン',
   ],
   palettes: [
     'ネオンパープル',
@@ -3071,6 +3091,8 @@ const ko: Translations = {
     '33. 신경망',
     '34. 특이점',
     '35. 마법의 연기',
+    '36. 만다라',
+    '37. 기하학적 젠',
   ],
   palettes: [
     '네온 퍼플',
@@ -3335,6 +3357,8 @@ const tr: Translations = {
     '33. Sinir Ağı',
     '34. Tekillik',
     '35. Büyülü Duman',
+    '36. Mandala',
+    '37. Geometrik Zen',
   ],
   palettes: [
     'Neon Mor',
@@ -3599,6 +3623,8 @@ const pl: Translations = {
     '33. Sieć neuronowa',
     '34. Osobliwość',
     '35. Magiczny dym',
+    '36. Mandala',
+    '37. Geometryczny Zen',
   ],
   palettes: [
     'Neonowy Fiolet',
@@ -3863,6 +3889,8 @@ const ar: Translations = {
     '33. الشبكة العصبية',
     '34. التفرد الكوني',
     '35. الدخان السحري',
+    '36. ماندالا',
+    '37. زن هندسي',
   ],
   palettes: [
     'بنفسجي نيون',
@@ -4127,6 +4155,8 @@ const hi: Translations = {
     '33. न्यूरल नेटवर्क',
     '34. सिंगुलैरिटी',
     '35. जादुई धुआँ',
+    '36. मंडला',
+    '37. ज्यामितीय ज़ेन',
   ],
   palettes: [
     'निऑन पर्पल',
@@ -4391,6 +4421,8 @@ const uz: Translations = {
     '33. Neyron tarmoq',
     '34. Singulyarlik',
     '35. Sehrli tutun',
+    '36. Mandala',
+    '37. Geometrik Zen',
   ],
   palettes: [
     'Neon Binafsha',
@@ -4655,6 +4687,8 @@ const kk: Translations = {
     '33. Нейрондық желі',
     '34. Сингулярлық',
     '35. Сиқырлы түтін',
+    '36. Мандала',
+    '37. Геометриялық Дзен',
   ],
   palettes: [
     'Неон Күлгін',
