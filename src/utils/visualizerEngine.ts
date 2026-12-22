@@ -607,6 +607,130 @@ export interface VisualizerSimState {
   mandalaCaches?: Record<number, MandalaCache>;
   geomZenCaches?: Record<number, GeometricZenCache>;
   laserFireCaches?: Record<number, LaserFireCache>;
+  cosmicWindCaches?: Record<number, CosmicWindCache>;
+  photonDanceCaches?: Record<number, PhotonDanceCache>;
+}
+
+type PhotonDanceArchetype =
+  | 'prism-stream'
+  | 'glass-tubes'
+  | 'fiber-burst'
+  | 'bokeh-strings'
+  | 'silk-aurora'
+  | 'photon-nexus'
+  | 'solar-bridge';
+
+interface PhotonOrbItem {
+  u: number;
+  v: number;
+  radius: number;
+  speed: number;
+  phase: number;
+  depth: number;
+  colorSlot: number;
+}
+
+interface PhotonRayItem {
+  angle: number;
+  lenMult: number;
+  curveAmp: number;
+  width: number;
+  phase: number;
+  colorSlot: number;
+  speed: number;
+}
+
+interface PhotonDanceCache {
+  seedKey: number;
+  playlist: PhotonDanceArchetype[];
+  morphPeriodSec: number;
+  morphTransFrac: number;
+  paletteMood: 0 | 1 | 2 | 3;
+  hueBaseOffset: number;
+  hueDriftRate: number;
+  centerX: number;
+  centerY: number;
+  scaleMult: number;
+  tiltAngle: number;
+  flowSpeed: number;
+  flowDir: 1 | -1;
+  densityMult: number;
+  flickerRate: number;
+  orbs: PhotonOrbItem[];
+  rays: PhotonRayItem[];
+  ribbonSeeds: number[];
+  simTime: number;
+  smoothedWave: Float32Array;
+  smoothedFreq: Float32Array;
+  prevEnergy: number;
+  photonPulse: number;
+}
+
+type CosmicWindArchetype =
+  | 'tri-lattice'
+  | 'dotted-silk'
+  | 'glass-ribbons'
+  | 'harmonic-threads'
+  | 'bokeh-stream'
+  | 'starlight-chords'
+  | 'pulse-rains';
+
+interface CosmicWindRainStem {
+  u: number;
+  heightMult: number;
+  phase: number;
+  speed: number;
+  size: number;
+  flickerSeed: number;
+}
+
+interface CosmicWindStar {
+  x: number;
+  y: number;
+  size: number;
+  phase: number;
+  speed: number;
+  colorSlot: number;
+  points: number;
+}
+
+interface CosmicWindBokehDash {
+  lane: number;
+  u0: number;
+  len: number;
+  speed: number;
+  width: number;
+  depth: number;
+  colorSlot: number;
+  phase: number;
+}
+
+interface CosmicWindCache {
+  seedKey: number;
+  playlist: CosmicWindArchetype[];
+  morphPeriodSec: number;
+  morphTransFrac: number;
+  paletteMood: 0 | 1 | 2 | 3;
+  hueBaseOffset: number;
+  hueDriftRate: number;
+  centerY: number;
+  scaleMult: number;
+  tiltAngle: number;
+  windSpeed: number;
+  windDir: 1 | -1;
+  waveFreq: number;
+  densityMult: number;
+  flickerRate: number;
+  showGrid: boolean;
+  ribbonSeeds: number[];
+  rainStems: CosmicWindRainStem[];
+  stars: CosmicWindStar[];
+  bokehDashes: CosmicWindBokehDash[];
+  simTime: number;
+  smoothedWave: Float32Array;
+  smoothedFreq: Float32Array;
+  prevEnergy: number;
+  sparkPulse: number;
 }
 
 type LaserFireArchetype =
@@ -2629,6 +2753,158 @@ function buildLaserFireCache(seedKey: number): LaserFireCache {
     splineSeeds: Array.from({ length: 24 }, () => rand()),
     simTime: 0,
     smoothedBins: new Float32Array(128),
+  };
+}
+
+function buildCosmicWindCache(seedKey: number): CosmicWindCache {
+  const rand = createHexSeededRandom(seedKey * 43.17 + 1927.63);
+  const allArch: CosmicWindArchetype[] = [
+    'tri-lattice',
+    'dotted-silk',
+    'glass-ribbons',
+    'harmonic-threads',
+    'bokeh-stream',
+    'starlight-chords',
+    'pulse-rains',
+  ];
+  const shuffled = allArch.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  // Same weighted selection as Laser Fire: 65% single evolving form, 23% 2-3 forms, 12% full 7-form cycle
+  const seqRoll = rand();
+  const pickCount = seqRoll < 0.65 ? 1 : seqRoll < 0.88 ? (rand() > 0.5 ? 2 : 3) : shuffled.length;
+  const playlist = shuffled.slice(0, pickCount);
+
+  const rainStems: CosmicWindRainStem[] = Array.from({ length: 90 }, () => ({
+    u: 0.02 + rand() * 0.96,
+    heightMult: 0.35 + Math.pow(rand(), 1.15) * 1.45,
+    phase: rand() * Math.PI * 2,
+    speed: 0.7 + rand() * 1.5,
+    size: 1.5 + Math.pow(rand(), 1.8) * 3.4,
+    flickerSeed: rand() * 100,
+  }));
+
+  const stars: CosmicWindStar[] = Array.from({ length: 96 }, () => ({
+    x: rand(),
+    y: 0.14 + rand() * 0.76,
+    size: 1.0 + Math.pow(rand(), 2.2) * 5.2,
+    phase: rand() * Math.PI * 2,
+    speed: 1.2 + rand() * 3.4,
+    colorSlot: Math.floor(rand() * 4),
+    points: rand() > 0.42 ? 4 : 5,
+  }));
+
+  const bokehDashes: CosmicWindBokehDash[] = Array.from({ length: 112 }, () => ({
+    lane: (rand() - 0.5) * 2,
+    u0: rand(),
+    len: 0.025 + rand() * 0.095,
+    speed: 0.04 + rand() * 0.14,
+    width: 1.8 + Math.pow(rand(), 1.6) * 9.5,
+    depth: 0.25 + rand() * 0.75,
+    colorSlot: Math.floor(rand() * 4),
+    phase: rand() * Math.PI * 2,
+  }));
+
+  return {
+    seedKey,
+    playlist,
+    morphPeriodSec: 16 + rand() * 10,
+    morphTransFrac: 0.28 + rand() * 0.14,
+    paletteMood: Math.floor(rand() * 4) as 0 | 1 | 2 | 3,
+    hueBaseOffset: (rand() - 0.5) * 300,
+    hueDriftRate: 3.2 + rand() * 7.2,
+    centerY: 0.49 + rand() * 0.11,
+    scaleMult: 0.86 + rand() * 0.34,
+    tiltAngle: (rand() - 0.5) * 0.22,
+    windSpeed: 0.58 + rand() * 0.68,
+    windDir: rand() > 0.5 ? 1 : -1,
+    waveFreq: 1.7 + rand() * 1.5,
+    densityMult: 0.84 + rand() * 0.34,
+    flickerRate: 1.1 + rand() * 1.15,
+    showGrid: rand() > 0.22,
+    ribbonSeeds: Array.from({ length: 48 }, () => rand()),
+    rainStems,
+    stars,
+    bokehDashes,
+    simTime: 0,
+    smoothedWave: new Float32Array(128),
+    smoothedFreq: new Float32Array(96),
+    prevEnergy: 0,
+    sparkPulse: 0,
+  };
+}
+
+function buildPhotonDanceCache(seedKey: number): PhotonDanceCache {
+  const rand = createHexSeededRandom(seedKey * 51.23 + 2817.41);
+  const allArch: PhotonDanceArchetype[] = [
+    'prism-stream',
+    'glass-tubes',
+    'fiber-burst',
+    'bokeh-strings',
+    'silk-aurora',
+    'photon-nexus',
+    'solar-bridge',
+  ];
+  const shuffled = allArch.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  // Weighted selection: 65% single evolving form for whole track, 23% 2-3 forms, 12% full 7-form cycle
+  const seqRoll = rand();
+  const pickCount = seqRoll < 0.65 ? 1 : seqRoll < 0.88 ? (rand() > 0.5 ? 2 : 3) : shuffled.length;
+  const playlist = shuffled.slice(0, pickCount);
+
+  const orbs: PhotonOrbItem[] = Array.from({ length: 120 }, () => ({
+    u: rand(),
+    v: rand(),
+    radius: 2.0 + Math.pow(rand(), 1.9) * 18.0,
+    speed: 0.03 + rand() * 0.11,
+    phase: rand() * Math.PI * 2,
+    depth: 0.22 + rand() * 0.78,
+    colorSlot: Math.floor(rand() * 5),
+  }));
+
+  const rays: PhotonRayItem[] = Array.from({ length: 84 }, (_, i) => ({
+    angle: (i / 84) * Math.PI * 2 + (rand() - 0.5) * 0.16,
+    lenMult: 0.55 + rand() * 0.95,
+    curveAmp: (rand() - 0.5) * 0.85,
+    width: 0.9 + Math.pow(rand(), 1.7) * 3.8,
+    phase: rand() * Math.PI * 2,
+    colorSlot: Math.floor(rand() * 5),
+    speed: 0.45 + rand() * 1.15,
+  }));
+
+  return {
+    seedKey,
+    playlist,
+    morphPeriodSec: 16 + rand() * 10,
+    morphTransFrac: 0.28 + rand() * 0.14,
+    paletteMood: Math.floor(rand() * 4) as 0 | 1 | 2 | 3,
+    hueBaseOffset: (rand() - 0.5) * 300,
+    hueDriftRate: 3.5 + rand() * 7.5,
+    centerX: 0.42 + rand() * 0.18,
+    centerY: 0.46 + rand() * 0.12,
+    scaleMult: 0.88 + rand() * 0.28,
+    tiltAngle: (rand() - 0.5) * 0.28,
+    flowSpeed: 0.58 + rand() * 0.68,
+    flowDir: rand() > 0.5 ? 1 : -1,
+    densityMult: 0.84 + rand() * 0.34,
+    flickerRate: 1.05 + rand() * 1.1,
+    orbs,
+    rays,
+    ribbonSeeds: Array.from({ length: 48 }, () => rand()),
+    simTime: 0,
+    smoothedWave: new Float32Array(128),
+    smoothedFreq: new Float32Array(96),
+    prevEnergy: 0,
+    photonPulse: 0,
   };
 }
 
@@ -7832,6 +8108,1320 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
       } else {
         renderLaserArch(archA, 1.0 - morphT * 0.9);
         renderLaserArch(archB, morphT);
+      }
+    } else if (mode === 38) {
+      // 39. Cosmic Wind (7 Audio-Reactive Vibration & Flicker Archetypes: Tri-Lattice, Dotted Silk, Glass Ribbons, Harmonic Threads, Bokeh Stream, Starlight Chords & Pulse Rains)
+      const s = seed + colorOffset * 97.3;
+      if (!sim.cosmicWindCaches) {
+        sim.cosmicWindCaches = {};
+      }
+      let cache = sim.cosmicWindCaches[colorOffset];
+      if (!cache || cache.seedKey !== s) {
+        cache = buildCosmicWindCache(s);
+        sim.cosmicWindCaches[colorOffset] = cache;
+      }
+
+      const safeDt = Math.min(0.05, Math.max(0.001, dtSec)) * (prefersReducedMotion ? 0.28 : 1);
+      const instantEnergy = smoothBass * 0.45 + smoothMid * 0.35 + smoothHigh * 0.2;
+      const energyJump = Math.max(0, instantEnergy - cache.prevEnergy) * 5.8;
+      cache.prevEnergy = instantEnergy;
+      const beatBurst = Math.min(1.0, Math.max(0, beatImpulse) * 0.65 + energyJump);
+      cache.sparkPulse = Math.max(cache.sparkPulse * Math.exp(-safeDt * 6.2), Math.min(1.4, beatBurst + smoothHigh * 0.28));
+
+      const audioTempo = 1 + smoothBass * 0.46 * dyn + smoothMid * 0.34 * dyn + cache.sparkPulse * 0.28 * dyn;
+      cache.simTime += safeDt * stepScale * audioTempo;
+      const elapsed = cache.simTime + s * 0.019;
+      const vibrancy = Math.max(0.5, glow);
+      const lineScale = Math.max(0.72, Math.min(1.65, minDim / 780));
+      const isOverlay = colorOffset > 0 || hasCustomBackdrop;
+      const spark = cache.sparkPulse;
+      const vibAmp = (0.35 + smoothBass * 0.85 + smoothMid * 0.72 + smoothHigh * 0.55 + spark * 0.65) * dyn;
+
+      // Fast-attack waveform & spectrum tracking for vivid audio vibration
+      const waveLen = timeData.length || 128;
+      const wAttack = Math.min(1, safeDt * 24);
+      const wDecay = Math.min(1, safeDt * 12);
+      for (let i = 0; i < 128; i++) {
+        const ti = Math.min(waveLen - 1, Math.floor((i / 128) * waveLen));
+        const raw = ((timeData[ti] ?? 128) - 128) / 128;
+        const curr = cache.smoothedWave[i];
+        cache.smoothedWave[i] = Math.abs(raw) > Math.abs(curr) ? curr + (raw - curr) * wAttack : curr + (raw - curr) * wDecay;
+      }
+      const fAttack = Math.min(1, safeDt * 18);
+      const fDecay = Math.min(1, safeDt * 7.5);
+      for (let i = 0; i < 96; i++) {
+        const fi = Math.min(freqData.length - 1, Math.floor((i / 96) * Math.min(96, freqData.length)));
+        const raw = (freqData[fi] ?? 0) / 255;
+        const curr = cache.smoothedFreq[i];
+        cache.smoothedFreq[i] = raw > curr ? curr + (raw - curr) * fAttack : curr + (raw - curr) * fDecay;
+      }
+
+      const sampleWaveOsc = (u01: number): number => {
+        const u = Math.max(0, Math.min(1, u01));
+        const idxF = u * 126;
+        const i0 = Math.max(0, Math.min(126, Math.floor(idxF)));
+        const f = idxF - i0;
+        return cache.smoothedWave[i0] * (1 - f) + cache.smoothedWave[i0 + 1] * f;
+      };
+
+      const sampleWindFreq = (u01: number): number => {
+        const u = Math.max(0, Math.min(1, u01));
+        const sym = Math.abs(u * 2 - 1);
+        const idxF = sym * 88;
+        const i0 = Math.max(0, Math.min(94, Math.floor(idxF)));
+        const f = idxF - i0;
+        return cache.smoothedFreq[i0] * (1 - f) + cache.smoothedFreq[i0 + 1] * f;
+      };
+
+      const sampleFlicker = (seedVal: number, speedMult = 1): number => {
+        const t = elapsed * cache.flickerRate * speedMult * 6.5;
+        const osc = 0.5 + 0.5 * Math.sin(t + seedVal * 11.7) * Math.cos(t * 0.63 + seedVal * 4.3);
+        const audioBoost = 0.45 + smoothHigh * 0.85 + spark * 0.95;
+        return Math.max(0.15, Math.min(1.65, 0.32 + Math.pow(osc, 1.8) * audioBoost));
+      };
+
+      const [pHue0, pSat0] = hexToHsl(palette[0]);
+      const [pHue1, pSat1] = hexToHsl(palette[1]);
+      const [pHue2] = hexToHsl(palette[2]);
+      const [pHue3] = hexToHsl(palette[3]);
+      const isMono = pSat0 < 8 && pSat1 < 8;
+      const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate + cache.hueBaseOffset * 0.22;
+
+      const sampleWindHue = (u01: number, slot = 0): number => {
+        if (isMono) return 208;
+        if (pIdx > 0) {
+          const pHues = [pHue0, pHue1, pHue2, pHue3];
+          const pos = (Math.max(0, Math.min(0.999, u01)) * 3 + slot * 0.4) % 3;
+          const idx = Math.floor(pos);
+          const f = pos - idx;
+          const h0 = pHues[idx];
+          const h1 = pHues[(idx + 1) % 4];
+          const diff = (((h1 - h0) % 360) + 540) % 360 - 180;
+          return hexWrapHue(h0 + diff * f + hueDrift * 0.5);
+        }
+        if (cache.paletteMood === 0) {
+          // Deep Cosmic Cyan (electric cyan, glacier blue, deep teal, luminous aqua)
+          return hexWrapHue(188 + Math.sin(u01 * Math.PI * 1.8 + slot * 0.9) * 24 + hueDrift * 0.32);
+        }
+        if (cache.paletteMood === 1) {
+          // Aurora Prism (cyan, violet, neon magenta, warm amber gold)
+          const auroraHues = [194, 278, 316, 36];
+          const idx = ((Math.floor(slot + u01 * 3.99) % 4) + 4) % 4;
+          const next = (idx + 1) % 4;
+          const f = (u01 * 3 + slot * 0.25) % 1;
+          const diff = (((auroraHues[next] - auroraHues[idx]) % 360) + 540) % 360 - 180;
+          return hexWrapHue(auroraHues[idx] + diff * f + hueDrift * 0.42);
+        }
+        if (cache.paletteMood === 2) {
+          // Starlight Indigo (ice cyan, electric blue, royal indigo, violet-pink)
+          return hexWrapHue(192 + u01 * 102 + slot * 14 + hueDrift * 0.38);
+        }
+        // Solar Wind Spectrum
+        return hexWrapHue(168 + u01 * 240 + slot * 34 + hueDrift * 0.65);
+      };
+
+      const satBase = isMono ? 6 : Math.min(100, Math.max(66, 86 + vibrancy * 10));
+      const pLen = cache.playlist.length;
+      const rawPhase = elapsed / cache.morphPeriodSec;
+      const idxA = pLen === 1 ? 0 : ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
+      const idxB = pLen === 1 ? 0 : (idxA + 1) % pLen;
+      const localFrac = rawPhase - Math.floor(rawPhase);
+      const transStart = 1 - cache.morphTransFrac;
+      let morphT = 0;
+      if (pLen > 1 && localFrac > transStart) {
+        const u = Math.min(1, Math.max(0, (localFrac - transStart) / cache.morphTransFrac));
+        morphT = u * u * (3 - 2 * u);
+      }
+
+      const drawGlintFlare = (x: number, y: number, radius: number, h: number, a: number, rayCount = 4) => {
+        const safeR = Math.max(2, radius);
+        const safeA = Math.max(0, Math.min(1, a));
+        if (safeA <= 0.01) return;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, safeR);
+        g.addColorStop(0, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 38}%, 98%, ${safeA.toFixed(3)})`);
+        g.addColorStop(0.28, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, ${(safeA * 0.65).toFixed(3)})`);
+        g.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 50%, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, safeR, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (rayCount > 0 && safeR > 10) {
+          ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 25}%, 98%, ${(safeA * 0.72).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.6, 1.0 * lineScale);
+          for (let r = 0; r < rayCount; r++) {
+            const ang = (r * Math.PI) / rayCount;
+            const len = safeR * (r % 2 === 0 ? 1.15 : 0.72);
+            ctx.beginPath();
+            ctx.moveTo(x - Math.cos(ang) * len, y - Math.sin(ang) * len);
+            ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+            ctx.stroke();
+          }
+        }
+      };
+
+      const cy = height * (cache.centerY + Math.sin(elapsed * 0.16) * 0.025);
+      const ampBase = height * 0.19 * cache.scaleMult * (0.85 + smoothBass * 0.34 * dyn + spark * 0.14);
+      const drift = elapsed * cache.windSpeed * cache.windDir;
+
+      const renderWindArch = (arch: CosmicWindArchetype, archAlpha: number) => {
+        if (archAlpha <= 0.015) return;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, archAlpha * layerAlpha));
+
+        if (!isOverlay) {
+          const bgHue = isMono ? 215 : sampleWindHue(0.45, 0);
+          const bgG = ctx.createRadialGradient(
+            width * 0.5,
+            cy,
+            minDim * 0.05,
+            width * 0.5,
+            cy,
+            Math.max(width, height) * 0.78
+          );
+          if (arch === 'bokeh-stream') {
+            bgG.addColorStop(0, `hsla(${hexWrapHue(bgHue + 12).toFixed(1)}, ${isMono ? 8 : 54}%, 16%, 1)`);
+            bgG.addColorStop(0.55, `hsla(${hexWrapHue(bgHue + 28).toFixed(1)}, ${isMono ? 8 : 48}%, 9%, 1)`);
+            bgG.addColorStop(1, '#04060d');
+          } else {
+            bgG.addColorStop(0, `hsla(${bgHue.toFixed(1)}, ${isMono ? 6 : 62}%, 12%, 1)`);
+            bgG.addColorStop(0.58, `hsla(${hexWrapHue(bgHue + 16).toFixed(1)}, ${isMono ? 6 : 58}%, 5%, 1)`);
+            bgG.addColorStop(1, '#010308');
+          }
+          ctx.fillStyle = bgG;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        if (arch === 'tri-lattice') {
+          // 1. Triangulated glowing 3D mesh ribbon + subtle grid + vertical anchor stems & luminous vertex nodes
+          const gridTop = height * 0.14;
+          const gridBot = height * 0.85;
+          if (cache.showGrid) {
+            ctx.strokeStyle = `hsla(${sampleWindHue(0.5).toFixed(1)}, ${satBase}%, 62%, ${(0.1 + spark * 0.08).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.5, 0.75 * lineScale);
+            const gRows = 10;
+            const gCols = 22;
+            for (let r = 0; r <= gRows; r++) {
+              const y = gridTop + (r / gRows) * (gridBot - gridTop);
+              ctx.beginPath();
+              ctx.moveTo(0, y);
+              ctx.lineTo(width, y);
+              ctx.stroke();
+            }
+            for (let c = 0; c <= gCols; c++) {
+              const x = (c / gCols) * width;
+              ctx.beginPath();
+              ctx.moveTo(x, gridTop);
+              ctx.lineTo(x, gridBot);
+              ctx.stroke();
+            }
+          }
+
+          const layers = 4;
+          const cols = Math.max(24, Math.min(46, Math.round(34 * den * cache.densityMult)));
+          const rows = 5;
+          const pts: Array<{ x: number; y: number; amp: number; h: number }> = [];
+
+          ctx.globalCompositeOperation = 'lighter';
+          for (let l = 0; l < layers; l++) {
+            const lf = l / Math.max(1, layers - 1);
+            pts.length = 0;
+            for (let r = 0; r < rows; r++) {
+              const rf = r / (rows - 1);
+              for (let c = 0; c <= cols; c++) {
+                const u = c / cols;
+                const x = u * width;
+                const fAmp = sampleWindFreq(u);
+                const wOsc = sampleWaveOsc(u);
+                const env = Math.sin(u * Math.PI * cache.waveFreq * 2 + drift * (0.9 + lf * 0.45) + l * 1.45 + rf * 1.15);
+                const env2 = Math.cos(u * Math.PI * 3.1 - drift * 0.6 + l * 2.1 - rf * 0.9);
+                const vibration = wOsc * (28 + fAmp * 46) * vibAmp + Math.sin(elapsed * 26 + c * 1.9 + l * 3.2) * (1.8 + smoothHigh * 6.5 + spark * 5.2);
+                const y = cy + (env * 0.72 + env2 * 0.28) * ampBase * (0.62 + rf * 0.68 + fAmp * 0.48) + (rf - 0.5) * 44 + vibration;
+                pts.push({ x, y, amp: fAmp, h: sampleWindHue(u, l) });
+              }
+            }
+
+            const stride = cols + 1;
+            for (let r = 0; r < rows - 1; r++) {
+              for (let c = 0; c < cols; c++) {
+                const p0 = pts[r * stride + c];
+                const p1 = pts[r * stride + c + 1];
+                const p2 = pts[(r + 1) * stride + c];
+                const p3 = pts[(r + 1) * stride + c + 1];
+                const flicker = sampleFlicker(c * 0.37 + r * 1.3 + l * 2.7, 0.9);
+                const alpha = Math.min(0.85, (0.14 + lf * 0.16 + p0.amp * 0.25) * (0.72 + flicker * 0.28));
+                ctx.strokeStyle = `hsla(${p0.h.toFixed(1)}, ${satBase}%, ${Math.min(92, 66 + p0.amp * 22).toFixed(1)}%, ${alpha.toFixed(3)})`;
+                ctx.lineWidth = Math.max(0.55, (0.7 + lf * 0.5) * lineScale);
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.lineTo(p3.x, p3.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.closePath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p3.x, p3.y);
+                ctx.stroke();
+              }
+            }
+
+            // Vertex glowing nodes + anchor drop stems on front layer
+            for (let c = 0; c <= cols; c++) {
+              const topP = pts[c];
+              const botP = pts[(rows - 1) * stride + c];
+              const flick = sampleFlicker(c * 0.8 + l * 4.1, 1.3);
+              if (l === layers - 1 && c % 3 === 0) {
+                ctx.strokeStyle = `hsla(${topP.h.toFixed(1)}, ${satBase}%, 72%, ${(0.18 + flick * 0.14).toFixed(3)})`;
+                ctx.lineWidth = Math.max(0.5, 0.7 * lineScale);
+                ctx.beginPath();
+                ctx.moveTo(botP.x, botP.y);
+                ctx.lineTo(botP.x, gridBot);
+                ctx.stroke();
+              }
+              const nr = (1.2 + topP.amp * 2.4) * (0.65 + flick * 0.55) * lineScale;
+              ctx.fillStyle = `hsla(${topP.h.toFixed(1)}, ${isMono ? 4 : 36}%, 94%, ${Math.min(0.95, 0.45 + flick * 0.42).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(topP.x, topP.y, nr, 0, Math.PI * 2);
+              ctx.fill();
+              if (l >= layers - 2 && c % 2 === 0 && (topP.amp > 0.35 || spark > 0.35)) {
+                drawGlintFlare(topP.x, topP.y, nr * (3.6 + spark * 2.4), topP.h, 0.25 + flick * 0.28, 0);
+              }
+            }
+          }
+        } else if (arch === 'dotted-silk') {
+          // 2. Deep-perspective 3D dotted surface wave ribbon + drifting depth-of-field bokeh dots
+          const cols = Math.max(46, Math.min(82, Math.round(64 * den * cache.densityMult)));
+          const rows = Math.max(12, Math.min(22, Math.round(16 * den)));
+          ctx.globalCompositeOperation = 'lighter';
+
+          for (let r = rows - 1; r >= 0; r--) {
+            const rf = r / Math.max(1, rows - 1);
+            const depth = 1 - rf * 0.62;
+            const dotBaseR = (1.1 + (1 - rf) * 2.2) * lineScale;
+            for (let c = 0; c < cols; c++) {
+              const u = c / Math.max(1, cols - 1);
+              const fAmp = sampleWindFreq(u);
+              const wOsc = sampleWaveOsc(u);
+              const phase = u * Math.PI * (cache.waveFreq * 1.9 + 0.5) - drift * (1.15 - rf * 0.3) + rf * 1.9;
+              const yCurve = Math.sin(phase) * (0.72 + fAmp * 0.58) + Math.cos(phase * 0.5 + rf * 2.3) * 0.32;
+              const vib = wOsc * 26 * vibAmp * depth + Math.sin(elapsed * 22 + c * 0.9 + r * 1.7) * (1.4 + smoothHigh * 4.2 + spark * 3.8);
+              const x = u * width + (rf - 0.5) * width * 0.08 * Math.sin(drift * 0.22);
+              const y = cy + yCurve * ampBase * (1.05 - rf * 0.28) + (rf - 0.5) * height * 0.38 * Math.sin(u * Math.PI + 0.4) + (rf - 0.5) * 34 + vib;
+              const flick = sampleFlicker(c * 0.41 + r * 2.13, 1.15);
+              const h = sampleWindHue(u, Math.floor(rf * 2));
+              const rad = Math.max(0.6, dotBaseR * (0.68 + fAmp * 0.85 + flick * 0.35));
+              const alpha = Math.min(0.96, (0.22 + depth * 0.52 + fAmp * 0.28) * (0.6 + flick * 0.45));
+              ctx.fillStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(96, 62 + depth * 28 + flick * 8).toFixed(1)}%, ${alpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(x, y, rad, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Crisp delicate connecting filament along front ridges
+              if (c > 0 && r < 4 && c % 2 === 0) {
+                const prevU = (c - 1) / Math.max(1, cols - 1);
+                const prevPhase = prevU * Math.PI * (cache.waveFreq * 1.9 + 0.5) - drift * (1.15 - rf * 0.3) + rf * 1.9;
+                const prevY =
+                  cy +
+                  (Math.sin(prevPhase) * (0.72 + sampleWindFreq(prevU) * 0.58) + Math.cos(prevPhase * 0.5 + rf * 2.3) * 0.32) *
+                    ampBase *
+                    (1.05 - rf * 0.28) +
+                  (rf - 0.5) * height * 0.38 * Math.sin(prevU * Math.PI + 0.4) +
+                  (rf - 0.5) * 34;
+                ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 76%, ${(alpha * 0.28).toFixed(3)})`;
+                ctx.lineWidth = Math.max(0.4, 0.55 * lineScale);
+                ctx.beginPath();
+                ctx.moveTo(prevU * width, prevY);
+                ctx.lineTo(x, y);
+                ctx.stroke();
+              }
+            }
+          }
+
+          // Floating soft bokeh dust orbs drifting upward from wave crests
+          for (let i = 0; i < 42; i++) {
+            const st = cache.stars[i];
+            const px = ((st.x + drift * 0.03 * (0.5 + st.colorSlot * 0.2)) % 1 + 1) % 1 * width;
+            const py = cy + Math.sin(elapsed * 0.65 + st.phase) * ampBase * 1.35 + (st.y - 0.5) * height * 0.55;
+            const flick = sampleFlicker(st.phase, 1.3);
+            drawGlintFlare(px, py, st.size * (2.6 + spark * 1.8), sampleWindHue(st.x, st.colorSlot), 0.14 + flick * 0.22, 0);
+          }
+        } else if (arch === 'glass-ribbons') {
+          // 3. Translucent silky intersecting wireframe ribbons hovering over a deep reflective surface pool
+          const floorY = height * 0.72;
+          const floorG = ctx.createLinearGradient(0, floorY, 0, height);
+          const fHue = sampleWindHue(0.5);
+          floorG.addColorStop(0, `hsla(${fHue.toFixed(1)}, ${isMono ? 8 : 68}%, ${Math.min(34, 15 + smoothBass * 12).toFixed(1)}%, ${(0.58 + spark * 0.16).toFixed(3)})`);
+          floorG.addColorStop(0.35, `hsla(${hexWrapHue(fHue + 10).toFixed(1)}, ${isMono ? 8 : 64}%, 10%, 0.42)`);
+          floorG.addColorStop(1, 'rgba(1, 5, 10, 0.85)');
+          ctx.fillStyle = floorG;
+          ctx.fillRect(0, floorY, width, height - floorY);
+
+          // Soft reflected pools directly under wave troughs
+          for (let b = 0; b < 5; b++) {
+            const bu = (b + 0.5) / 5 + Math.sin(drift * 0.25 + b) * 0.06;
+            const bx = bu * width;
+            const poolR = width * (0.14 + sampleWindFreq(bu) * 0.09);
+            const pg = ctx.createRadialGradient(bx, floorY + 12, 4, bx, floorY + 26, poolR);
+            pg.addColorStop(0, `hsla(${sampleWindHue(bu, b).toFixed(1)}, ${satBase}%, 58%, ${(0.22 + smoothBass * 0.18 + spark * 0.14).toFixed(3)})`);
+            pg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = pg;
+            ctx.beginPath();
+            ctx.ellipse(bx, floorY + 18, poolR, 38 + smoothBass * 16, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.globalCompositeOperation = 'lighter';
+          const ribbonSets = 3;
+          const strands = Math.max(10, Math.min(20, Math.round(14 * den)));
+          const segs = 76;
+          for (let rs = 0; rs < ribbonSets; rs++) {
+            for (let st = 0; st < strands; st++) {
+              const sf = st / Math.max(1, strands - 1);
+              const h = sampleWindHue(0.18 + rs * 0.26 + sf * 0.2, rs);
+              const alpha = (0.16 + Math.sin(sf * Math.PI) * 0.34) * (0.78 + spark * 0.28);
+              ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(94, 68 + sf * 22).toFixed(1)}%, ${Math.min(0.92, alpha).toFixed(3)})`;
+              ctx.lineWidth = Math.max(0.55, (0.75 + sf * 0.45) * lineScale);
+              ctx.beginPath();
+              for (let k = 0; k <= segs; k++) {
+                const u = k / segs;
+                const x = u * width;
+                const fAmp = sampleWindFreq(u);
+                const wOsc = sampleWaveOsc(u);
+                const w1 = Math.sin(u * Math.PI * (2.2 + rs * 0.7) + drift * (0.8 + rs * 0.25) + sf * 1.4 + rs * 2.1);
+                const w2 = Math.cos(u * Math.PI * 1.4 - drift * 0.45 + sf * 2.2 - rs * 1.3);
+                const env = (w1 * 0.68 + w2 * 0.32) * (0.7 + fAmp * 0.6);
+                const vib = wOsc * 22 * vibAmp + Math.sin(elapsed * 20 + u * 24 + st * 0.8 + rs * 2) * (1.2 + smoothHigh * 4.5 + spark * 3.8);
+                const y = Math.min(floorY - 4, floorY * 0.74 + env * ampBase * 0.92 + (sf - 0.5) * 28 + vib);
+                if (k === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+
+              // Gliding bright micro-bead pearls along select filaments
+              if (st % 4 === 0) {
+                for (let bd = 0; bd < 5; bd++) {
+                  const bu = ((bd * 0.21 + elapsed * (0.04 + rs * 0.015) * cache.windDir + cache.ribbonSeeds[bd + rs * 5]) % 1 + 1) % 1;
+                  const fAmp = sampleWindFreq(bu);
+                  const w1 = Math.sin(bu * Math.PI * (2.2 + rs * 0.7) + drift * (0.8 + rs * 0.25) + sf * 1.4 + rs * 2.1);
+                  const w2 = Math.cos(bu * Math.PI * 1.4 - drift * 0.45 + sf * 2.2 - rs * 1.3);
+                  const by = Math.min(floorY - 4, floorY * 0.74 + (w1 * 0.68 + w2 * 0.32) * (0.7 + fAmp * 0.6) * ampBase * 0.92 + (sf - 0.5) * 28 + sampleWaveOsc(bu) * 22 * vibAmp);
+                  const flick = sampleFlicker(bd * 3.7 + st + rs * 5, 1.4);
+                  ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 30}%, 96%, ${Math.min(0.95, 0.5 + flick * 0.42).toFixed(3)})`;
+                  ctx.beginPath();
+                  ctx.arc(bu * width, by, (1.4 + flick * 1.3) * lineScale, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
+            }
+          }
+        } else if (arch === 'harmonic-threads') {
+          // 4. Ultra-fine layered parallel spline ribbon bundles + orbital outer carrier wires with bright beacon nodes & pinch flares
+          ctx.globalCompositeOperation = 'lighter';
+          const bundles = 2;
+          const linesPerBundle = Math.max(16, Math.min(30, Math.round(22 * den)));
+          const segs = 90;
+          const pinchPoints: Array<{ x: number; y: number; h: number; power: number }> = [];
+
+          for (let b = 0; b < bundles; b++) {
+            for (let i = 0; i < linesPerBundle; i++) {
+              const f = i / Math.max(1, linesPerBundle - 1);
+              const h = sampleWindHue(0.15 + f * 0.7, b);
+              const alpha = (0.14 + Math.sin(f * Math.PI) * 0.28) * (0.8 + spark * 0.3);
+              ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(92, 62 + f * 24).toFixed(1)}%, ${Math.min(0.88, alpha).toFixed(3)})`;
+              ctx.lineWidth = Math.max(0.5, 0.85 * lineScale);
+              ctx.beginPath();
+              for (let k = 0; k <= segs; k++) {
+                const u = k / segs;
+                const x = u * width;
+                const fAmp = sampleWindFreq(u);
+                const wOsc = sampleWaveOsc(u);
+                const phase = u * Math.PI * (2.6 + b * 0.85) + drift * (0.72 + b * 0.24) + b * 2.1;
+                const spread = Math.sin(phase * 0.8 + u * 3.1) * (24 + fAmp * 58);
+                const vib = wOsc * 20 * vibAmp + Math.sin(elapsed * 24 + u * 28 + i * 0.35) * (0.8 + smoothHigh * 4.2 + spark * 4.0);
+                const y = cy + Math.sin(phase) * ampBase * (0.52 + fAmp * 0.42) + (f - 0.5) * spread * 1.45 + vib;
+                if (k === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+                if (b === 0 && i === Math.floor(linesPerBundle * 0.5) && Math.abs(Math.sin(phase * 0.8 + u * 3.1)) < 0.08 && (k % 12 === 0)) {
+                  pinchPoints.push({ x, y, h, power: 0.65 + fAmp * 0.75 + spark * 0.55 });
+                }
+              }
+              ctx.stroke();
+            }
+          }
+
+          // Floating outer orbital carrier wires with glowing beacon nodes
+          for (let orb = 0; orb < 2; orb++) {
+            const sign = orb === 0 ? -1 : 1;
+            const oh = sampleWindHue(0.32 + orb * 0.45, orb);
+            ctx.strokeStyle = `hsla(${oh.toFixed(1)}, ${satBase}%, 72%, ${(0.34 + spark * 0.2).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.75, 1.15 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= 72; k++) {
+              const u = k / 72;
+              const oy = cy + sign * height * (0.24 + 0.05 * Math.sin(u * Math.PI * 3.2 + drift * 0.55 + orb)) + sampleWaveOsc(u) * 14 * vibAmp;
+              if (k === 0) ctx.moveTo(u * width, oy);
+              else ctx.lineTo(u * width, oy);
+            }
+            ctx.stroke();
+
+            for (let n = 0; n < 4; n++) {
+              const nu = ((n * 0.26 + 0.08 + elapsed * 0.025 * (orb === 0 ? 1 : -1)) % 1 + 1) % 1;
+              const ny = cy + sign * height * (0.24 + 0.05 * Math.sin(nu * Math.PI * 3.2 + drift * 0.55 + orb)) + sampleWaveOsc(nu) * 14 * vibAmp;
+              const flick = sampleFlicker(n * 4.2 + orb * 7.1, 1.5);
+              ctx.strokeStyle = `hsla(${oh.toFixed(1)}, ${satBase}%, 76%, ${(0.35 + flick * 0.25).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(nu * width, ny, (9 + flick * 4) * lineScale, 0, Math.PI * 2);
+              ctx.stroke();
+              drawGlintFlare(nu * width, ny, (16 + flick * 12 + spark * 8) * lineScale, oh, 0.55 + flick * 0.35, 0);
+            }
+          }
+
+          // White-hot pinch intersection flares
+          for (let p = 0; p < pinchPoints.length; p++) {
+            const pt = pinchPoints[p];
+            const flick = sampleFlicker(p * 3.3, 1.6);
+            drawGlintFlare(pt.x, pt.y, (38 + pt.power * 34 + flick * 18) * lineScale, pt.h, 0.58 + flick * 0.35, 4);
+          }
+        } else if (arch === 'bokeh-stream') {
+          // 5. Dreamy diagonal/horizontal aurora wind of blurred neon glowing bokeh dashes & vibrating light trails
+          ctx.save();
+          ctx.translate(width * 0.5, cy);
+          ctx.rotate(cache.tiltAngle + Math.sin(elapsed * 0.14) * 0.04);
+          ctx.translate(-width * 0.5, -cy);
+          ctx.globalCompositeOperation = 'lighter';
+
+          for (let i = 0; i < cache.bokehDashes.length; i++) {
+            const d = cache.bokehDashes[i];
+            const u = ((d.u0 + elapsed * d.speed * cache.windSpeed * cache.windDir) % 1.24 + 1.24) % 1.24 - 0.12;
+            const uClamped = Math.max(0, Math.min(1, u));
+            const fAmp = sampleWindFreq(uClamped);
+            const wOsc = sampleWaveOsc(uClamped);
+            const waveY =
+              Math.sin(u * Math.PI * 2.1 - drift * 0.68 + d.phase * 0.4) * ampBase * (0.68 + fAmp * 0.5) +
+              d.lane * height * (0.14 + (1 - d.depth) * 0.12);
+            const vib = wOsc * 28 * vibAmp * d.depth + Math.sin(elapsed * 18 + d.phase) * (1.8 + smoothHigh * 6 + spark * 6);
+            const x0 = u * width;
+            const x1 = x0 + d.len * width * (0.72 + smoothBass * 0.48 + fAmp * 0.4);
+            const y0 = cy + waveY + vib;
+            const y1 =
+              cy +
+              Math.sin((u + d.len) * Math.PI * 2.1 - drift * 0.68 + d.phase * 0.4) * ampBase * (0.68 + fAmp * 0.5) +
+              d.lane * height * (0.14 + (1 - d.depth) * 0.12) +
+              vib;
+            const flick = sampleFlicker(d.phase, 1.35);
+            const h = isMono ? 208 : pIdx > 0 ? sampleWindHue(uClamped, d.colorSlot) : [196, 286, 326, 34][d.colorSlot];
+            const sat = isMono ? 6 : 92;
+            const w = Math.max(1.6, d.width * (0.85 + d.depth * 0.5 + smoothBass * 0.35 + spark * 0.25) * lineScale);
+            const a = Math.min(0.88, (0.2 + d.depth * 0.36 + fAmp * 0.24) * (0.58 + flick * 0.45));
+
+            // Soft wide out-of-focus outer glow stroke
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = `hsla(${hexWrapHue(h + hueDrift * 0.35).toFixed(1)}, ${sat}%, 62%, ${(a * 0.32).toFixed(3)})`;
+            ctx.lineWidth = w * 3.1;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+
+            // Bright crisp inner shimmer dash
+            ctx.strokeStyle = `hsla(${hexWrapHue(h + hueDrift * 0.35).toFixed(1)}, ${isMono ? 4 : 62}%, ${Math.min(96, 72 + flick * 18).toFixed(1)}%, ${a.toFixed(3)})`;
+            ctx.lineWidth = w * (d.depth > 0.72 ? 0.52 : 0.9);
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (arch === 'starlight-chords') {
+          // 6. Razor-thin intersecting sinusoidal neon light strings + diamond crossing glints & twinkling stars
+          ctx.globalCompositeOperation = 'lighter';
+          const chords = Math.max(5, Math.min(9, Math.round(6 + den * 2)));
+          const segs = 96;
+          const chordYAt = (cIdx: number, u: number): number => {
+            const f = cIdx / Math.max(1, chords - 1);
+            const freq = 1.35 + (cIdx % 4) * 0.62;
+            const spd = (0.55 + (cIdx % 3) * 0.32) * (cIdx % 2 === 0 ? 1 : -1);
+            const fAmp = sampleWindFreq(u);
+            const wOsc = sampleWaveOsc(u);
+            const mainW = Math.sin(u * Math.PI * freq + drift * spd + cIdx * 1.65) * ampBase * (0.62 + f * 0.45 + fAmp * 0.42);
+            const tremble = wOsc * 26 * vibAmp * (0.7 + f * 0.5) + Math.sin(elapsed * (22 + cIdx * 3) + u * 30) * (1.2 + smoothHigh * 5.2 + spark * 4.8);
+            return cy + mainW + tremble + (f - 0.5) * 32;
+          };
+
+          for (let cIdx = 0; cIdx < chords; cIdx++) {
+            const h = sampleWindHue(0.2 + cIdx * 0.14, cIdx);
+            const flick = sampleFlicker(cIdx * 2.4, 1.1);
+            const g = ctx.createLinearGradient(0, cy, width, cy);
+            g.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, ${(0.35 + flick * 0.25).toFixed(3)})`);
+            g.addColorStop(0.5, `hsla(${hexWrapHue(h + 24).toFixed(1)}, ${isMono ? 4 : 68}%, 88%, ${(0.68 + flick * 0.26).toFixed(3)})`);
+            g.addColorStop(1, `hsla(${hexWrapHue(h + 48).toFixed(1)}, ${satBase}%, 70%, ${(0.38 + flick * 0.25).toFixed(3)})`);
+
+            // Soft aura pass
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 68%, ${(0.16 + spark * 0.12).toFixed(3)})`;
+            ctx.lineWidth = Math.max(2.2, 4.2 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const y = chordYAt(cIdx, u);
+              if (k === 0) ctx.moveTo(u * width, y);
+              else ctx.lineTo(u * width, y);
+            }
+            ctx.stroke();
+
+            // Crisp razor string
+            ctx.strokeStyle = g;
+            ctx.lineWidth = Math.max(0.85, (1.15 + (cIdx % 2) * 0.45) * lineScale);
+            ctx.stroke();
+          }
+
+          // Detect & flare real intersections between chords
+          let flares = 0;
+          for (let a = 0; a < chords - 1 && flares < 14; a++) {
+            for (let b = a + 1; b < chords && flares < 14; b++) {
+              let prevDiff = chordYAt(a, 0) - chordYAt(b, 0);
+              for (let k = 1; k <= 36; k++) {
+                const u = k / 36;
+                const diff = chordYAt(a, u) - chordYAt(b, u);
+                if (prevDiff * diff <= 0) {
+                  const ix = u * width;
+                  const iy = chordYAt(a, u);
+                  const flick = sampleFlicker(a * 5 + b * 7 + k, 1.8);
+                  drawGlintFlare(ix, iy, (24 + flick * 18 + spark * 18) * lineScale, sampleWindHue(u, a + b), 0.62 + flick * 0.34, 4);
+                  flares++;
+                }
+                prevDiff = diff;
+              }
+            }
+          }
+
+          // Twinkling 4-point & 5-point cosmic wind stars
+          for (let i = 0; i < cache.stars.length; i++) {
+            const st = cache.stars[i];
+            const px = ((st.x + drift * 0.018 * (0.6 + st.speed * 0.14)) % 1 + 1) % 1 * width;
+            const py = cy + (st.y - 0.5) * height * 0.72 + Math.sin(elapsed * 0.7 + st.phase) * 14;
+            const flick = sampleFlicker(st.phase * 1.4, 1.55);
+            const r = st.size * (0.62 + flick * 0.58 + spark * 0.25) * lineScale;
+            const h = sampleWindHue(st.x, st.colorSlot);
+            ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 32}%, 96%, ${Math.min(0.96, 0.28 + flick * 0.58).toFixed(3)})`;
+            ctx.beginPath();
+            const outerR = r;
+            const innerR = r * 0.36;
+            for (let p = 0; p < st.points * 2; p++) {
+              const ang = (p * Math.PI) / st.points - Math.PI * 0.5;
+              const rad = p % 2 === 0 ? outerR : innerR;
+              const sx = px + Math.cos(ang) * rad;
+              const sy = py + Math.sin(ang) * rad;
+              if (p === 0) ctx.moveTo(sx, sy);
+              else ctx.lineTo(sx, sy);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else {
+          // 7. 'pulse-rains' — silky multi-strand wave ribbon + vertical shimmering rain-stem pillars tipped with pulsing pearl orbs
+          const waveYBase = height * 0.68;
+          ctx.globalCompositeOperation = 'lighter';
+
+          // Vertical pulsing rain-stem pillars & pearl orbs rising and dipping around the wave
+          for (let i = 0; i < cache.rainStems.length; i++) {
+            const st = cache.rainStems[i];
+            const x = st.u * width;
+            const fAmp = sampleWindFreq(st.u);
+            const wOsc = sampleWaveOsc(st.u);
+            const flick = sampleFlicker(st.flickerSeed, 1.5);
+            const h = sampleWindHue(st.u, i % 3);
+            const waveOffset = Math.sin(st.u * Math.PI * 3.1 + drift * 0.85) * ampBase * 0.5;
+            const yRoot = waveYBase + waveOffset + wOsc * 18 * vibAmp;
+            const riseH = (height * 0.08 + st.heightMult * height * 0.24) * (0.52 + fAmp * 0.72 + Math.abs(wOsc) * 0.4 + spark * 0.35);
+            const dirSign = i % 5 === 0 ? 1 : -1;
+            const yTip = yRoot + dirSign * riseH * (dirSign > 0 ? 0.55 : 1);
+
+            const sg = ctx.createLinearGradient(x, yRoot, x, yTip);
+            sg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 70%, 0.02)`);
+            sg.addColorStop(0.65, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, ${(0.18 + flick * 0.2).toFixed(3)})`);
+            sg.addColorStop(1, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 38}%, 94%, ${(0.48 + flick * 0.35).toFixed(3)})`);
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = Math.max(0.55, 0.85 * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(x, yRoot);
+            ctx.lineTo(x, yTip);
+            ctx.stroke();
+
+            const pr = st.size * (0.7 + fAmp * 0.55 + flick * 0.42) * lineScale;
+            ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 28}%, 96%, ${Math.min(0.98, 0.42 + flick * 0.48).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(x, yTip, pr, 0, Math.PI * 2);
+            ctx.fill();
+            if (fAmp > 0.42 || flick > 1.05) {
+              drawGlintFlare(x, yTip, pr * 3.8, h, 0.22 + flick * 0.2, 0);
+            }
+          }
+
+          // Silky layered harmonic wave ribbons across the base
+          const strands = Math.max(12, Math.min(24, Math.round(18 * den)));
+          const segs = 88;
+          for (let st = 0; st < strands; st++) {
+            const f = st / Math.max(1, strands - 1);
+            const h = sampleWindHue(0.2 + f * 0.65, st % 2);
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(94, 66 + f * 24).toFixed(1)}%, ${(0.16 + Math.sin(f * Math.PI) * 0.36 + spark * 0.1).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.55, 0.85 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const fAmp = sampleWindFreq(u);
+              const wOsc = sampleWaveOsc(u);
+              const w = Math.sin(u * Math.PI * 3.1 + drift * 0.85 + f * 1.45) * (0.65 + fAmp * 0.52);
+              const vib = wOsc * 24 * vibAmp + Math.sin(elapsed * 22 + u * 26 + st * 0.6) * (1.2 + smoothHigh * 4.5 + spark * 4);
+              const y = waveYBase + w * ampBase * 0.68 + (f - 0.5) * 32 + vib;
+              if (k === 0) ctx.moveTo(u * width, y);
+              else ctx.lineTo(u * width, y);
+            }
+            ctx.stroke();
+          }
+
+          // Radiant intersection flares along the main ribbon
+          for (let fl = 0; fl < 4; fl++) {
+            const fu = ((fl * 0.24 + 0.14 + Math.sin(elapsed * 0.28 + fl) * 0.04) % 1 + 1) % 1;
+            const fy = waveYBase + Math.sin(fu * Math.PI * 3.1 + drift * 0.85 + 0.72) * ampBase * 0.68 + sampleWaveOsc(fu) * 20 * vibAmp;
+            const flick = sampleFlicker(fl * 4.9, 1.4);
+            drawGlintFlare(fu * width, fy, (28 + flick * 22 + spark * 18) * lineScale, sampleWindHue(fu, fl), 0.55 + flick * 0.38, 4);
+          }
+        }
+
+        ctx.restore();
+      };
+
+      const archA = cache.playlist[idxA];
+      const archB = cache.playlist[idxB];
+      if (morphT <= 0.005) {
+        renderWindArch(archA, 1.0);
+      } else {
+        renderWindArch(archA, 1.0 - morphT * 0.9);
+        renderWindArch(archB, morphT);
+      }
+    } else if (mode === 39) {
+      // 40. Photon Dance (7 Luminous Archetypes: Prism Stream, Glass Tubes, Fiber Burst, Bokeh Strings, Silk Aurora, Photon Nexus & Solar Bridge)
+      const s = seed + colorOffset * 109.4;
+      if (!sim.photonDanceCaches) {
+        sim.photonDanceCaches = {};
+      }
+      let cache = sim.photonDanceCaches[colorOffset];
+      if (!cache || cache.seedKey !== s) {
+        cache = buildPhotonDanceCache(s);
+        sim.photonDanceCaches[colorOffset] = cache;
+      }
+
+      const safeDt = Math.min(0.05, Math.max(0.001, dtSec)) * (prefersReducedMotion ? 0.28 : 1);
+      const instantEnergy = smoothBass * 0.45 + smoothMid * 0.35 + smoothHigh * 0.2;
+      const energyJump = Math.max(0, instantEnergy - cache.prevEnergy) * 5.6;
+      cache.prevEnergy = instantEnergy;
+      const beatBurst = Math.min(1.0, Math.max(0, beatImpulse) * 0.65 + energyJump);
+      cache.photonPulse = Math.max(cache.photonPulse * Math.exp(-safeDt * 5.8), Math.min(1.4, beatBurst + smoothHigh * 0.26));
+
+      const audioTempo = 1 + smoothBass * 0.44 * dyn + smoothMid * 0.32 * dyn + cache.photonPulse * 0.26 * dyn;
+      cache.simTime += safeDt * stepScale * audioTempo;
+      const elapsed = cache.simTime + s * 0.023;
+      const vibrancy = Math.max(0.55, glow);
+      const lineScale = Math.max(0.72, Math.min(1.65, minDim / 780));
+      const isOverlay = colorOffset > 0 || hasCustomBackdrop;
+      const pulse = cache.photonPulse;
+      const vibAmp = (0.32 + smoothBass * 0.8 + smoothMid * 0.65 + smoothHigh * 0.5 + pulse * 0.6) * dyn;
+
+      // Fast-attack waveform & spectrum tracking
+      const waveLen = timeData.length || 128;
+      const wAttack = Math.min(1, safeDt * 24);
+      const wDecay = Math.min(1, safeDt * 12);
+      for (let i = 0; i < 128; i++) {
+        const ti = Math.min(waveLen - 1, Math.floor((i / 128) * waveLen));
+        const raw = ((timeData[ti] ?? 128) - 128) / 128;
+        const curr = cache.smoothedWave[i];
+        cache.smoothedWave[i] = Math.abs(raw) > Math.abs(curr) ? curr + (raw - curr) * wAttack : curr + (raw - curr) * wDecay;
+      }
+      const fAttack = Math.min(1, safeDt * 18);
+      const fDecay = Math.min(1, safeDt * 7.5);
+      for (let i = 0; i < 96; i++) {
+        const fi = Math.min(freqData.length - 1, Math.floor((i / 96) * Math.min(96, freqData.length)));
+        const raw = (freqData[fi] ?? 0) / 255;
+        const curr = cache.smoothedFreq[i];
+        cache.smoothedFreq[i] = raw > curr ? curr + (raw - curr) * fAttack : curr + (raw - curr) * fDecay;
+      }
+
+      const sampleWaveOsc = (u01: number): number => {
+        const u = Math.max(0, Math.min(1, u01));
+        const idxF = u * 126;
+        const i0 = Math.max(0, Math.min(126, Math.floor(idxF)));
+        const f = idxF - i0;
+        return cache.smoothedWave[i0] * (1 - f) + cache.smoothedWave[i0 + 1] * f;
+      };
+
+      const samplePhotonFreq = (u01: number): number => {
+        const u = Math.max(0, Math.min(1, u01));
+        const sym = Math.abs(u * 2 - 1);
+        const idxF = sym * 88;
+        const i0 = Math.max(0, Math.min(94, Math.floor(idxF)));
+        const f = idxF - i0;
+        return cache.smoothedFreq[i0] * (1 - f) + cache.smoothedFreq[i0 + 1] * f;
+      };
+
+      const sampleShimmer = (seedVal: number, speedMult = 1): number => {
+        const t = elapsed * cache.flickerRate * speedMult * 5.8;
+        const osc = 0.5 + 0.5 * Math.sin(t + seedVal * 9.3) * Math.cos(t * 0.71 + seedVal * 3.7);
+        return Math.max(0.18, Math.min(1.6, 0.34 + Math.pow(osc, 1.6) * (0.45 + smoothHigh * 0.75 + pulse * 0.9)));
+      };
+
+      const [pHue0, pSat0] = hexToHsl(palette[0]);
+      const [pHue1, pSat1] = hexToHsl(palette[1]);
+      const [pHue2] = hexToHsl(palette[2]);
+      const [pHue3] = hexToHsl(palette[3]);
+      const isMono = pSat0 < 8 && pSat1 < 8;
+      const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate + cache.hueBaseOffset * 0.22;
+
+      const samplePhotonHue = (u01: number, slot = 0): number => {
+        if (isMono) return 212;
+        if (pIdx > 0) {
+          const pHues = [pHue0, pHue1, pHue2, pHue3];
+          const pos = (Math.max(0, Math.min(0.999, u01)) * 3 + slot * 0.45) % 3;
+          const idx = Math.floor(pos);
+          const f = pos - idx;
+          const h0 = pHues[idx];
+          const h1 = pHues[(idx + 1) % 4];
+          const diff = (((h1 - h0) % 360) + 540) % 360 - 180;
+          return hexWrapHue(h0 + diff * f + hueDrift * 0.5);
+        }
+        if (cache.paletteMood === 0) {
+          // Prism Waterfall (cyan -> blue -> violet -> magenta -> crimson -> amber gold)
+          return hexWrapHue(178 + Math.max(0, Math.min(1, u01)) * 228 + slot * 14 + hueDrift * 0.36);
+        }
+        if (cache.paletteMood === 1) {
+          // Vivid Glass & Solar (orange gold, electric cyan, neon pink, cobalt, emerald)
+          const pal = [28, 192, 326, 224, 152];
+          return hexWrapHue(pal[((slot % pal.length) + pal.length) % pal.length] + (u01 - 0.5) * 32 + hueDrift * 0.35);
+        }
+        if (cache.paletteMood === 2) {
+          // Neon Pink & Cyan Silk (magenta, hot pink, violet, electric cyan)
+          const pal = [322, 302, 266, 194, 212];
+          return hexWrapHue(pal[((slot % pal.length) + pal.length) % pal.length] + (u01 - 0.5) * 28 + hueDrift * 0.32);
+        }
+        // Fire & Ice Bridge (fiery amber gold vs electric cyan)
+        const base = slot % 2 === 0 ? 32 : 198;
+        return hexWrapHue(base + (u01 - 0.5) * 36 + hueDrift * 0.32);
+      };
+
+      const satBase = isMono ? 6 : Math.min(100, Math.max(70, 88 + vibrancy * 10));
+      const pLen = cache.playlist.length;
+      const rawPhase = elapsed / cache.morphPeriodSec;
+      const idxA = pLen === 1 ? 0 : ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
+      const idxB = pLen === 1 ? 0 : (idxA + 1) % pLen;
+      const localFrac = rawPhase - Math.floor(rawPhase);
+      const transStart = 1 - cache.morphTransFrac;
+      let morphT = 0;
+      if (pLen > 1 && localFrac > transStart) {
+        const u = Math.min(1, Math.max(0, (localFrac - transStart) / cache.morphTransFrac));
+        morphT = u * u * (3 - 2 * u);
+      }
+
+      const drawGlowOrb = (x: number, y: number, r: number, h: number, a: number, specular = false) => {
+        const safeR = Math.max(1.5, r);
+        const safeA = Math.max(0, Math.min(1, a));
+        if (safeA <= 0.01) return;
+        const g = ctx.createRadialGradient(
+          specular ? x - safeR * 0.28 : x,
+          specular ? y - safeR * 0.3 : y,
+          specular ? safeR * 0.05 : 0,
+          x,
+          y,
+          safeR
+        );
+        if (specular) {
+          g.addColorStop(0, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 28}%, 98%, ${safeA.toFixed(3)})`);
+          g.addColorStop(0.32, `hsla(${h.toFixed(1)}, ${satBase}%, 62%, ${(safeA * 0.92).toFixed(3)})`);
+          g.addColorStop(0.75, `hsla(${hexWrapHue(h - 14).toFixed(1)}, ${satBase}%, 30%, ${(safeA * 0.85).toFixed(3)})`);
+          g.addColorStop(1, `hsla(${hexWrapHue(h + 18).toFixed(1)}, ${satBase}%, 72%, ${(safeA * 0.4).toFixed(3)})`);
+        } else {
+          g.addColorStop(0, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 42}%, 96%, ${safeA.toFixed(3)})`);
+          g.addColorStop(0.35, `hsla(${h.toFixed(1)}, ${satBase}%, 66%, ${(safeA * 0.62).toFixed(3)})`);
+          g.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 50%, 0)`);
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, safeR, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      const cx = width * (cache.centerX + Math.sin(elapsed * 0.14) * 0.04);
+      const cy = height * (cache.centerY + Math.cos(elapsed * 0.12) * 0.03);
+      const drift = elapsed * cache.flowSpeed * cache.flowDir;
+
+      const renderPhotonArch = (arch: PhotonDanceArchetype, archAlpha: number) => {
+        if (archAlpha <= 0.015) return;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, archAlpha * layerAlpha));
+
+        if (!isOverlay) {
+          const bgH = isMono ? 215 : samplePhotonHue(0.45, 0);
+          const bgG = ctx.createRadialGradient(cx, cy, minDim * 0.04, width * 0.5, height * 0.5, Math.max(width, height) * 0.8);
+          if (arch === 'prism-stream') {
+            bgG.addColorStop(0, `hsla(${bgH.toFixed(1)}, ${isMono ? 6 : 55}%, 8%, 1)`);
+            bgG.addColorStop(1, '#010104');
+          } else if (arch === 'silk-aurora') {
+            bgG.addColorStop(0, `hsla(${hexWrapHue(bgH + 40).toFixed(1)}, ${isMono ? 8 : 58}%, 16%, 1)`);
+            bgG.addColorStop(0.6, `hsla(${bgH.toFixed(1)}, ${isMono ? 8 : 48}%, 7%, 1)`);
+            bgG.addColorStop(1, '#020208');
+          } else {
+            bgG.addColorStop(0, `hsla(${bgH.toFixed(1)}, ${isMono ? 6 : 60}%, 11%, 1)`);
+            bgG.addColorStop(0.6, `hsla(${hexWrapHue(bgH + 18).toFixed(1)}, ${isMono ? 6 : 52}%, 4%, 1)`);
+            bgG.addColorStop(1, '#010207');
+          }
+          ctx.fillStyle = bgG;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        if (arch === 'prism-stream') {
+          // 1. Rainbow ribbon waterfall of silky glowing fibers studded with sparkling luminous confetti photon beads
+          ctx.globalCompositeOperation = 'lighter';
+          const ribbons = Math.max(32, Math.min(58, Math.round(44 * den * cache.densityMult)));
+          const segs = 56;
+          for (let i = 0; i < ribbons; i++) {
+            const rf = i / Math.max(1, ribbons - 1);
+            const h = isMono ? 212 : pIdx > 0 ? samplePhotonHue(rf, i % 4) : hexWrapHue(178 + rf * 212 + hueDrift * 0.45);
+            const baseX = width * (0.34 + rf * 0.68);
+            const alpha = (0.14 + Math.sin(rf * Math.PI) * 0.46) * (0.82 + pulse * 0.25);
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(90, 56 + rf * 16).toFixed(1)}%, ${Math.min(0.92, alpha).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.9, (1.6 + (i % 4 === 0 ? 1.8 : 0.4)) * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              const v = k / segs;
+              const fAmp = samplePhotonFreq(rf * 0.7 + v * 0.3);
+              const wOsc = sampleWaveOsc(v);
+              const sCurve = Math.sin(v * Math.PI * 1.45 - drift * 0.52 + rf * 0.85) * width * 0.14;
+              const sweepLeft = Math.pow(1 - v, 1.35) * width * 0.18;
+              const x = baseX + sCurve - sweepLeft + wOsc * 16 * vibAmp + (fAmp - 0.3) * 28;
+              const y = v * height * 1.06 - height * 0.03;
+              if (k === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+
+          // Crisp shimmering photon beads flowing downward/upward along the waterfall + left scatter spray
+          for (let i = 0; i < cache.orbs.length; i++) {
+            const o = cache.orbs[i];
+            const v = ((o.v + elapsed * o.speed * 0.9 * cache.flowSpeed * cache.flowDir) % 1 + 1) % 1;
+            const inSpray = i % 4 === 0;
+            const rf = inSpray ? o.u * 0.4 : o.u;
+            const sCurve = Math.sin(v * Math.PI * 1.45 - drift * 0.52 + rf * 0.85) * width * 0.14;
+            const sweepLeft = Math.pow(1 - v, 1.35) * width * 0.18;
+            const x = inSpray
+              ? width * (0.04 + o.u * 0.56) + Math.sin(elapsed * 0.8 + o.phase) * 22
+              : width * (0.34 + rf * 0.68) + sCurve - sweepLeft + sampleWaveOsc(v) * 14 * vibAmp;
+            const y = v * height;
+            const flick = sampleShimmer(o.phase, 1.25);
+            const h = isMono ? 212 : pIdx > 0 ? samplePhotonHue(rf, o.colorSlot) : hexWrapHue(inSpray ? 24 + o.u * 65 : 178 + rf * 212 + hueDrift * 0.45);
+            const sz = Math.max(1.8, (2.4 + (o.radius / 18) * 5.2) * (0.72 + flick * 0.45) * lineScale);
+            ctx.fillStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(96, 68 + flick * 22).toFixed(1)}%, ${Math.min(0.96, 0.35 + flick * 0.52).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.roundRect(x - sz * 0.45, y - sz * 0.55, sz * 0.9, sz * 1.1, sz * 0.32);
+            ctx.fill();
+            if (o.depth > 0.72 || flick > 1.0) {
+              drawGlowOrb(x, y, sz * 2.5, h, 0.22 + flick * 0.24);
+            }
+          }
+        } else if (arch === 'glass-tubes') {
+          // 2. Sculpted 3D-shaded braided color ribbons/cables + floating specular glass photon spheres
+          const tubeCount = 7;
+          const segs = 68;
+          for (let t = 0; t < tubeCount; t++) {
+            const tf = t / Math.max(1, tubeCount - 1);
+            const h = samplePhotonHue(tf, t);
+            const thick = (18 + (t % 3) * 10 + smoothBass * 8 * dyn) * lineScale * cache.scaleMult;
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const fAmp = samplePhotonFreq(u);
+              const wOsc = sampleWaveOsc(u);
+              const x = -width * 0.08 + u * width * 1.16;
+              const wave =
+                Math.sin(u * Math.PI * (1.85 + (t % 3) * 0.55) + drift * (0.52 + (t % 2) * 0.28) + t * 1.35) *
+                  height *
+                  (0.24 + fAmp * 0.14) +
+                Math.cos(u * Math.PI * 3.1 - drift * 0.4 + t * 2.1) * height * 0.09;
+              const y = cy + wave + (tf - 0.5) * height * 0.22 + wOsc * 14 * vibAmp;
+              pts.push({ x, y });
+            }
+
+            const tracePath = () => {
+              ctx.beginPath();
+              for (let k = 0; k < pts.length; k++) {
+                if (k === 0) ctx.moveTo(pts[k].x, pts[k].y);
+                else ctx.lineTo(pts[k].x, pts[k].y);
+              }
+            };
+
+            // Deep outer shadow tube
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 16%, 0.78)`;
+            ctx.lineWidth = thick * 1.25;
+            tracePath();
+            ctx.stroke();
+
+            // Rich colored core cable
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 50%, 0.92)`;
+            ctx.lineWidth = thick * 0.92;
+            tracePath();
+            ctx.stroke();
+
+            // Bright sculpted sub-strands & specular rim highlight
+            for (let sOff = -1; sOff <= 1; sOff++) {
+              ctx.strokeStyle = `hsla(${hexWrapHue(h + sOff * 12).toFixed(1)}, ${sOff === 0 ? (isMono ? 4 : 46) : satBase}%, ${sOff === 0 ? 90 : 66}%, ${sOff === 0 ? 0.72 : 0.48})`;
+              ctx.lineWidth = Math.max(1.2, thick * (sOff === 0 ? 0.14 : 0.1));
+              ctx.save();
+              ctx.translate(0, sOff * thick * 0.24);
+              tracePath();
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          // Floating glossy metallic/glass specular photon spheres
+          for (let i = 0; i < 64; i++) {
+            const o = cache.orbs[i];
+            const ox = ((o.u + elapsed * o.speed * 0.35 * cache.flowDir) % 1.12 + 1.12) % 1.12 - 0.06;
+            const oy = o.v * height + Math.sin(elapsed * 0.9 + o.phase) * (24 + smoothBass * 22);
+            const flick = sampleShimmer(o.phase, 1.1);
+            const sr = Math.max(2.2, o.radius * (0.6 + o.depth * 0.75 + pulse * 0.2) * lineScale);
+            drawGlowOrb(ox * width, oy, sr, samplePhotonHue(ox, o.colorSlot), Math.min(0.96, 0.55 + o.depth * 0.35 + flick * 0.15), true);
+          }
+        } else if (arch === 'fiber-burst') {
+          // 3. Dramatic 3D radial burst of blazing multi-colored fiber-optic light bundles + twinkling spark dust
+          ctx.globalCompositeOperation = 'lighter';
+          const burstX = width * (0.42 + Math.sin(elapsed * 0.16) * 0.08);
+          const burstY = height * (0.6 + Math.cos(elapsed * 0.13) * 0.06);
+          const maxR = Math.hypot(width, height) * 0.85 * cache.scaleMult;
+
+          // Deep warm/cool nebula glow at burst core
+          drawGlowOrb(burstX, burstY, minDim * (0.28 + smoothBass * 0.12 + pulse * 0.08), samplePhotonHue(0.2, 0), 0.36 + pulse * 0.2);
+
+          const rayCount = Math.max(48, Math.min(84, Math.round(68 * den * cache.densityMult)));
+          for (let i = 0; i < rayCount; i++) {
+            const r = cache.rays[i % cache.rays.length];
+            const ang = r.angle + Math.sin(elapsed * 0.18 + r.phase) * 0.12 + elapsed * 0.04 * cache.flowDir;
+            const fAmp = samplePhotonFreq(i / rayCount);
+            const wOsc = sampleWaveOsc((i / rayCount));
+            const len = maxR * r.lenMult * (0.58 + fAmp * 0.52 + smoothBass * 0.18);
+            const h = samplePhotonHue(i / rayCount, r.colorSlot);
+            const flick = sampleShimmer(r.phase, 1.3);
+
+            const ex = burstX + Math.cos(ang) * len;
+            const ey = burstY + Math.sin(ang) * len;
+            const perpAng = ang + Math.PI * 0.5;
+            const bend = (r.curveAmp + Math.sin(elapsed * 0.9 + r.phase) * 0.22 + wOsc * 0.35 * vibAmp) * len * 0.34;
+            const cpx = burstX + Math.cos(ang) * len * 0.45 + Math.cos(perpAng) * bend;
+            const cpy = burstY + Math.sin(ang) * len * 0.45 + Math.sin(perpAng) * bend;
+
+            const rg = ctx.createLinearGradient(burstX, burstY, ex, ey);
+            rg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 48%, 0.08)`);
+            rg.addColorStop(0.55, `hsla(${hexWrapHue(h + 18).toFixed(1)}, ${satBase}%, 68%, ${(0.32 + flick * 0.28).toFixed(3)})`);
+            rg.addColorStop(1, `hsla(${hexWrapHue(h + 36).toFixed(1)}, ${isMono ? 4 : 58}%, 92%, ${(0.56 + flick * 0.32).toFixed(3)})`);
+
+            // Soft thick outer fiber glow
+            ctx.strokeStyle = rg;
+            ctx.lineWidth = Math.max(1.4, r.width * (1.2 + fAmp * 0.8 + pulse * 0.3) * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(burstX, burstY);
+            ctx.quadraticCurveTo(cpx, cpy, ex, ey);
+            ctx.stroke();
+
+            // Crisp specular core strand
+            ctx.strokeStyle = `hsla(${hexWrapHue(h + 12).toFixed(1)}, ${isMono ? 4 : 32}%, 96%, ${(0.36 + flick * 0.32).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.5, r.width * 0.34 * lineScale);
+            ctx.stroke();
+
+            // Bright traveling photon spark riding outward along each fiber
+            const tRide = ((elapsed * r.speed * 0.35 * cache.flowSpeed + r.phase) % 1 + 1) % 1;
+            const omt = 1 - tRide;
+            const sx = omt * omt * burstX + 2 * omt * tRide * cpx + tRide * tRide * ex;
+            const sy = omt * omt * burstY + 2 * omt * tRide * cpy + tRide * tRide * ey;
+            drawGlowOrb(sx, sy, (3.2 + r.width * 2.2 + flick * 2.2) * lineScale, h, 0.55 + flick * 0.35);
+          }
+
+          // Surrounding soft depth-of-field bokeh sparkles
+          for (let i = 0; i < 42; i++) {
+            const o = cache.orbs[i];
+            const dist = ((o.u + elapsed * o.speed * 0.25) % 1 + 1) % 1;
+            const ang = o.phase + elapsed * 0.03 * cache.flowDir;
+            const bx = burstX + Math.cos(ang) * dist * maxR * 0.88;
+            const by = burstY + Math.sin(ang) * dist * maxR * 0.88;
+            const flick = sampleShimmer(o.phase, 1.45);
+            drawGlowOrb(bx, by, o.radius * (0.45 + o.depth * 0.7) * lineScale, samplePhotonHue(dist, o.colorSlot), 0.22 + flick * 0.32);
+          }
+        } else if (arch === 'bokeh-strings') {
+          // 4. Intertwining rainbow frequency filaments + perspective radial floor lines + vivid colored bokeh orbs
+          ctx.globalCompositeOperation = 'lighter';
+
+          // Perspective fan lines shooting down into bottom foreground
+          const fanCols = 22;
+          for (let c = 0; c <= fanCols; c++) {
+            const u = c / fanCols;
+            const h = samplePhotonHue(u, c % 5);
+            const xTop = u * width;
+            const xBot = width * 0.5 + (u - 0.5) * width * 2.25;
+            const yTop = cy + Math.sin(u * Math.PI * 2.4 + drift * 0.6) * height * 0.08;
+            const fg = ctx.createLinearGradient(xTop, yTop, xBot, height);
+            fg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, ${(0.34 + pulse * 0.18).toFixed(3)})`);
+            fg.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 52%, 0)`);
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = Math.max(0.8, 1.5 * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(xTop, yTop);
+            ctx.lineTo(xBot, height);
+            ctx.stroke();
+          }
+
+          // Multi-colored sweeping intertwining filaments
+          const strands = Math.max(16, Math.min(28, Math.round(22 * den)));
+          const segs = 80;
+          for (let st = 0; st < strands; st++) {
+            const f = st / Math.max(1, strands - 1);
+            const h = samplePhotonHue(f, st % 5);
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(92, 62 + f * 24).toFixed(1)}%, ${(0.28 + Math.sin(f * Math.PI) * 0.36 + pulse * 0.14).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.75, (0.9 + (st % 3) * 0.45) * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const fAmp = samplePhotonFreq(u);
+              const wOsc = sampleWaveOsc(u);
+              const w1 = Math.sin(u * Math.PI * (2.6 + (st % 4) * 0.35) + drift * (0.72 + f * 0.35) + f * 3.1);
+              const w2 = Math.cos(u * Math.PI * 1.4 - drift * 0.5 + st * 0.5);
+              const y = cy + (w1 * 0.65 + w2 * 0.35) * height * (0.18 + fAmp * 0.16) * cache.scaleMult + wOsc * 18 * vibAmp;
+              if (k === 0) ctx.moveTo(u * width, y);
+              else ctx.lineTo(u * width, y);
+            }
+            ctx.stroke();
+          }
+
+          // Radiant glowing white-hot pinch flares along the spine
+          for (let p = 0; p < 5; p++) {
+            const pu = 0.12 + p * 0.19 + Math.sin(elapsed * 0.25 + p) * 0.03;
+            const py = cy + Math.sin(pu * Math.PI * 2.6 + drift * 0.72) * height * 0.14;
+            const flick = sampleShimmer(p * 3.7, 1.35);
+            drawGlowOrb(pu * width, py, (28 + flick * 22 + pulse * 18) * lineScale, samplePhotonHue(pu, p), 0.72 + flick * 0.25);
+          }
+
+          // Vivid rainbow bokeh orbs in foreground & background
+          for (let i = 0; i < 62; i++) {
+            const o = cache.orbs[i];
+            const bx = ((o.u + elapsed * o.speed * 0.22 * cache.flowDir) % 1 + 1) % 1 * width;
+            const by = o.v * height + Math.sin(elapsed * 0.75 + o.phase) * 18;
+            const flick = sampleShimmer(o.phase, 1.2);
+            const h = isMono ? 212 : pIdx > 0 ? samplePhotonHue(o.u, o.colorSlot) : [18, 128, 198, 286, 342][o.colorSlot];
+            const br = Math.max(4, o.radius * (0.75 + o.depth * 1.15) * lineScale);
+            drawGlowOrb(bx, by, br, h, Math.min(0.85, (0.28 + o.depth * 0.36) * (0.65 + flick * 0.45)));
+          }
+        } else if (arch === 'silk-aurora') {
+          // 5. Ethereal neon magenta & electric cyan silky ribbons with bright white crests & perspective light floor
+          const floorY = height * 0.72;
+          ctx.globalCompositeOperation = 'lighter';
+
+          // Perspective radiant floor lines sweeping beneath ribbons
+          for (let i = 0; i < 16; i++) {
+            const u = i / 15;
+            const h = isMono ? 212 : samplePhotonHue(u, i % 2 === 0 ? 0 : 3);
+            const tx = width * (0.15 + u * 0.7);
+            const bx = width * 0.5 + (u - 0.5) * width * 1.85;
+            const lg = ctx.createLinearGradient(tx, floorY - 24, bx, height);
+            lg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 74%, ${(0.45 + pulse * 0.22).toFixed(3)})`);
+            lg.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 52%, 0)`);
+            ctx.strokeStyle = lg;
+            ctx.lineWidth = Math.max(1.1, 2.4 * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(tx, floorY - 24);
+            ctx.lineTo(bx, height);
+            ctx.stroke();
+          }
+
+          // Translucent sweeping neon magenta & cyan silk sheets
+          const sheets = 5;
+          const segs = 76;
+          for (let sh = 0; sh < sheets; sh++) {
+            const sf = sh / Math.max(1, sheets - 1);
+            const h = isMono ? 212 : pIdx > 0 ? samplePhotonHue(sf, sh) : hexWrapHue(sh % 2 === 0 ? 318 + hueDrift * 0.28 : 196 + hueDrift * 0.28);
+            const topPts: Array<{ x: number; y: number }> = [];
+            const botPts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const fAmp = samplePhotonFreq(u);
+              const wOsc = sampleWaveOsc(u);
+              const sweep = Math.sin(u * Math.PI * 1.9 - drift * (0.55 + sf * 0.22) + sh * 1.15) * height * (0.2 + fAmp * 0.14);
+              const tilt = (0.5 - u) * height * 0.16;
+              const yMid = height * 0.54 + sweep + tilt + wOsc * 16 * vibAmp;
+              const thick = (18 + Math.sin(u * Math.PI * 2 + drift * 0.4 + sh) * 28 + fAmp * 32) * cache.scaleMult;
+              topPts.push({ x: u * width, y: yMid - Math.abs(thick) * 0.55 });
+              botPts.push({ x: u * width, y: yMid + Math.abs(thick) * 0.45 });
+            }
+
+            // Translucent glowing sheet fill
+            const fillG = ctx.createLinearGradient(0, height * 0.2, 0, height * 0.8);
+            fillG.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, 0.04)`);
+            fillG.addColorStop(0.5, `hsla(${h.toFixed(1)}, ${satBase}%, 66%, ${(0.18 + pulse * 0.12).toFixed(3)})`);
+            fillG.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 58%, 0.03)`);
+            ctx.fillStyle = fillG;
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              if (k === 0) ctx.moveTo(topPts[k].x, topPts[k].y);
+              else ctx.lineTo(topPts[k].x, topPts[k].y);
+            }
+            for (let k = segs; k >= 0; k--) ctx.lineTo(botPts[k].x, botPts[k].y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Crisp luminous white-hot leading ribbon edge
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 42}%, 92%, ${(0.68 + pulse * 0.24).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.2, (2.2 + (sh === 0 ? 1.8 : 0)) * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              if (k === 0) ctx.moveTo(topPts[k].x, topPts[k].y);
+              else ctx.lineTo(topPts[k].x, topPts[k].y);
+            }
+            ctx.stroke();
+          }
+
+          // Dreamy glowing white/pink bokeh orbs drifting smoothly
+          for (let i = 0; i < 42; i++) {
+            const o = cache.orbs[i];
+            const bx = ((o.u + elapsed * o.speed * 0.3 * cache.flowDir) % 1 + 1) % 1 * width;
+            const by = o.v * height * 0.85 + Math.sin(elapsed * 0.65 + o.phase) * 20;
+            const flick = sampleShimmer(o.phase, 1.3);
+            const h = isMono ? 212 : o.colorSlot % 2 === 0 ? 326 + hueDrift * 0.25 : 200 + hueDrift * 0.25;
+            drawGlowOrb(bx, by, o.radius * (0.65 + o.depth * 1.1) * lineScale, hexWrapHue(h), 0.24 + flick * 0.34);
+          }
+        } else if (arch === 'photon-nexus') {
+          // 6. Luminous focal energy nexus radiating wavy beaded photon trails in blue, cyan, pink & fiery orange
+          ctx.globalCompositeOperation = 'lighter';
+          const nx = width * (0.62 + Math.sin(elapsed * 0.18) * 0.08);
+          const ny = height * (0.48 + Math.cos(elapsed * 0.14) * 0.06);
+          const maxR = Math.max(width, height) * 0.82;
+
+          // Blazing white-cyan nexus core
+          drawGlowOrb(nx, ny, minDim * (0.24 + smoothBass * 0.12 + pulse * 0.1), isMono ? 212 : 196, 0.78 + pulse * 0.2);
+
+          const trailCount = Math.max(24, Math.min(42, Math.round(32 * den * cache.densityMult)));
+          for (let i = 0; i < trailCount; i++) {
+            const r = cache.rays[i % cache.rays.length];
+            const baseAng = (i / trailCount) * Math.PI * 2 + Math.sin(elapsed * 0.14 + r.phase) * 0.1;
+            const h = isMono ? 212 : pIdx > 0 ? samplePhotonHue(i / trailCount, r.colorSlot) : [196, 218, 326, 26, 282][r.colorSlot];
+            const segs = 26;
+            const len = maxR * (0.48 + r.lenMult * 0.44) * cache.scaleMult;
+            const perpX = -Math.sin(baseAng);
+            const perpY = Math.cos(baseAng);
+
+            // Delicate connecting filament
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 68%, ${(0.22 + pulse * 0.14).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.65, 1.0 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              const t = k / segs;
+              const fAmp = samplePhotonFreq(t);
+              const wave = Math.sin(t * Math.PI * 4.2 - drift * (1.2 + r.speed * 0.45) + r.phase) * (16 + t * 52) * (0.75 + fAmp * 0.5);
+              const px = nx + Math.cos(baseAng) * t * len + perpX * wave;
+              const py = ny + Math.sin(baseAng) * t * len + perpY * wave;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            // Glowing beaded photon dots streaming along the wavy curve
+            const dots = 12;
+            for (let d = 0; d < dots; d++) {
+              const t = ((d / dots + elapsed * r.speed * 0.18 * cache.flowSpeed) % 1 + 1) % 1;
+              const fAmp = samplePhotonFreq(t);
+              const wave = Math.sin(t * Math.PI * 4.2 - drift * (1.2 + r.speed * 0.45) + r.phase) * (16 + t * 52) * (0.75 + fAmp * 0.5);
+              const px = nx + Math.cos(baseAng) * t * len + perpX * wave;
+              const py = ny + Math.sin(baseAng) * t * len + perpY * wave;
+              const flick = sampleShimmer(r.phase + d * 1.1, 1.4);
+              const dotR = (1.5 + t * 4.2 + fAmp * 2.0) * (0.7 + flick * 0.4) * lineScale;
+              ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 52}%, ${Math.min(96, 68 + flick * 22).toFixed(1)}%, ${Math.min(0.96, 0.35 + (1 - t * 0.3) * flick * 0.52).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(px, py, dotR, 0, Math.PI * 2);
+              ctx.fill();
+              if (t > 0.72 || flick > 1.05) {
+                drawGlowOrb(px, py, dotR * 3.1, h, 0.24 + flick * 0.2);
+              }
+            }
+          }
+        } else {
+          // 7. 'solar-bridge' — opposing rivers of amber-gold & electric-cyan photon beads pinching into an incandescent central bridge
+          ctx.globalCompositeOperation = 'lighter';
+          const warmH = isMono ? 212 : pIdx > 0 ? pHue0 : hexWrapHue(32 + hueDrift * 0.28);
+          const coolH = isMono ? 212 : pIdx > 0 ? pHue1 : hexWrapHue(198 + hueDrift * 0.28);
+
+          // Blazing incandescent pinch bridge glow
+          drawGlowOrb(cx, cy, minDim * (0.2 + smoothBass * 0.1 + pulse * 0.08), warmH, 0.65 + pulse * 0.25);
+
+          const streams = Math.max(24, Math.min(40, Math.round(32 * den * cache.densityMult)));
+          const segs = 36;
+          for (let st = 0; st < streams; st++) {
+            const sf = st / Math.max(1, streams - 1);
+            const isWarm = st < streams * 0.5;
+            const side = isWarm ? -1 : 1;
+            const localF = isWarm ? sf * 2 : (sf - 0.5) * 2;
+            const h = hexWrapHue((isWarm ? warmH : coolH) + (localF - 0.5) * 26);
+
+            // Delicate silky dotted curve fanning away from center bridge
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 66%, ${(0.18 + localF * 0.22).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.55, 0.9 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              const t = k / segs;
+              const u = isWarm ? 1 - t : t;
+              const fAmp = samplePhotonFreq(t);
+              const spread = Math.pow(t, 1.35) * height * (0.14 + localF * 0.58) * (isWarm ? 1 : -1) * Math.sin(localF * Math.PI * 1.4 + 0.4);
+              const wave = Math.sin(t * 7.2 - drift * (1.1 + localF * 0.4) + st * 0.45) * (14 + t * 28) * (0.65 + fAmp * 0.55);
+              const px = cx + side * t * width * 0.66;
+              const py = cy + spread + wave + sampleWaveOsc(u) * 12 * vibAmp;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            // Flowing luminous photon beads along each river
+            const beadCount = 10;
+            for (let b = 0; b < beadCount; b++) {
+              const t = ((b / beadCount + elapsed * (0.12 + localF * 0.14) * cache.flowSpeed * (isWarm ? -1 : 1)) % 1 + 1) % 1;
+              const fAmp = samplePhotonFreq(t);
+              const spread = Math.pow(t, 1.35) * height * (0.14 + localF * 0.58) * (isWarm ? 1 : -1) * Math.sin(localF * Math.PI * 1.4 + 0.4);
+              const wave = Math.sin(t * 7.2 - drift * (1.1 + localF * 0.4) + st * 0.45) * (14 + t * 28) * (0.65 + fAmp * 0.55);
+              const px = cx + side * t * width * 0.66;
+              const py = cy + spread + wave;
+              const flick = sampleShimmer(st * 1.7 + b * 2.3, 1.4);
+              const br = (1.6 + t * 3.8 + fAmp * 2.0) * (0.72 + flick * 0.38) * lineScale;
+              ctx.fillStyle = `hsla(${h.toFixed(1)}, ${t < 0.2 ? (isMono ? 4 : 28) : satBase}%, ${Math.min(98, 66 + (1 - t) * 28 + flick * 8).toFixed(1)}%, ${Math.min(0.96, 0.42 + flick * 0.46).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(px, py, br, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // Foreground glowing amber & cyan bokeh spheres
+          for (let i = 0; i < 36; i++) {
+            const o = cache.orbs[i];
+            const bx = o.u * width;
+            const by = o.v * height + Math.sin(elapsed * 0.7 + o.phase) * 16;
+            const h = i % 2 === 0 ? warmH : coolH;
+            const flick = sampleShimmer(o.phase, 1.15);
+            drawGlowOrb(bx, by, o.radius * (0.7 + o.depth * 1.15) * lineScale, h, 0.18 + flick * 0.32);
+          }
+        }
+
+        ctx.restore();
+      };
+
+      const archA = cache.playlist[idxA];
+      const archB = cache.playlist[idxB];
+      if (morphT <= 0.005) {
+        renderPhotonArch(archA, 1.0);
+      } else {
+        renderPhotonArch(archA, 1.0 - morphT * 0.9);
+        renderPhotonArch(archB, morphT);
       }
     }
 
