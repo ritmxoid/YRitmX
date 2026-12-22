@@ -606,6 +606,37 @@ export interface VisualizerSimState {
   magicSmokeCaches?: Record<number, MagicSmokeCache>;
   mandalaCaches?: Record<number, MandalaCache>;
   geomZenCaches?: Record<number, GeometricZenCache>;
+  laserFireCaches?: Record<number, LaserFireCache>;
+}
+
+type LaserFireArchetype =
+  | 'mirror-peaks'
+  | 'curtain-hills'
+  | 'aurora-mountains'
+  | 'glass-pipes'
+  | 'prism-city'
+  | 'led-matrix'
+  | 'laser-grid';
+
+interface LaserFireCache {
+  seedKey: number;
+  playlist: LaserFireArchetype[];
+  morphPeriodSec: number;
+  morphTransFrac: number;
+  paletteMood: 0 | 1 | 2 | 3; // 0: cyber horizon, 1: aurora fire, 2: prism spectrum, 3: molten laser
+  hueBaseOffset: number;
+  hueDriftRate: number;
+  horizonY: number;
+  scaleMult: number;
+  waveSpeed: number;
+  waveDir: 1 | -1;
+  mirrorSym: boolean;
+  reflectionStrength: number;
+  densityMult: number;
+  pipeSeeds: number[];
+  splineSeeds: number[];
+  simTime: number;
+  smoothedBins: Float32Array;
 }
 
 type GeomZenArchetype =
@@ -2481,14 +2512,17 @@ function buildGeometricZenCache(seedKey: number): GeometricZenCache {
     'origami-wave',
     'voronoi-shards',
   ];
-  // Fisher-Yates shuffle so every seed cycles through a unique order of morphing shapes
-  const playlist = allArch.slice();
-  for (let i = playlist.length - 1; i > 0; i--) {
+  // Fisher-Yates shuffle, then pick mostly 1 form for the whole track (65%), sometimes 2-3 (23%), rarely all 7 (12%)
+  const shuffled = allArch.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
-    const tmp = playlist[i];
-    playlist[i] = playlist[j];
-    playlist[j] = tmp;
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
   }
+  const seqRoll = rand();
+  const pickCount = seqRoll < 0.65 ? 1 : seqRoll < 0.88 ? (rand() > 0.5 ? 2 : 3) : shuffled.length;
+  const playlist = shuffled.slice(0, pickCount);
 
   const gridCols = 14 + Math.floor(rand() * 7);
   const gridRows = 9 + Math.floor(rand() * 5);
@@ -2550,6 +2584,51 @@ function buildGeometricZenCache(seedKey: number): GeometricZenCache {
     ribbons,
     tileMeta,
     simTime: 0,
+  };
+}
+
+function buildLaserFireCache(seedKey: number): LaserFireCache {
+  const rand = createHexSeededRandom(seedKey * 37.91 + 1143.27);
+  const allArch: LaserFireArchetype[] = [
+    'mirror-peaks',
+    'curtain-hills',
+    'aurora-mountains',
+    'glass-pipes',
+    'prism-city',
+    'led-matrix',
+    'laser-grid',
+  ];
+  const shuffled = allArch.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  // Mostly keep one rich evolving form for the whole track (65%), sometimes 2-3 (23%), rarely full 7-form cycle (12%)
+  const seqRoll = rand();
+  const pickCount = seqRoll < 0.65 ? 1 : seqRoll < 0.88 ? (rand() > 0.5 ? 2 : 3) : shuffled.length;
+  const playlist = shuffled.slice(0, pickCount);
+
+  return {
+    seedKey,
+    playlist,
+    morphPeriodSec: 16 + rand() * 10,
+    morphTransFrac: 0.28 + rand() * 0.14,
+    paletteMood: Math.floor(rand() * 4) as 0 | 1 | 2 | 3,
+    hueBaseOffset: (rand() - 0.5) * 300,
+    hueDriftRate: 2.8 + rand() * 6.5,
+    horizonY: 0.58 + rand() * 0.12,
+    scaleMult: 0.88 + rand() * 0.28,
+    waveSpeed: 0.55 + rand() * 0.65,
+    waveDir: rand() > 0.5 ? 1 : -1,
+    mirrorSym: rand() > 0.42,
+    reflectionStrength: 0.42 + rand() * 0.34,
+    densityMult: 0.82 + rand() * 0.36,
+    pipeSeeds: Array.from({ length: 64 }, () => rand()),
+    splineSeeds: Array.from({ length: 24 }, () => rand()),
+    simTime: 0,
+    smoothedBins: new Float32Array(128),
   };
 }
 
@@ -6755,15 +6834,15 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
       const isMono = pSat0 < 8 && pSat1 < 8;
       const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate + cache.hueBaseOffset * 0.25;
 
-      // Determine current & next morphing archetypes (silky continuous flow between styles!)
+      // Determine current & next morphing archetypes (single form holds whole track when playlist.length === 1)
       const pLen = cache.playlist.length;
       const rawPhase = elapsed / cache.morphPeriodSec;
-      const idxA = ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
-      const idxB = (idxA + 1) % pLen;
+      const idxA = pLen === 1 ? 0 : ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
+      const idxB = pLen === 1 ? 0 : (idxA + 1) % pLen;
       const localFrac = rawPhase - Math.floor(rawPhase);
       const transStart = 1 - cache.morphTransFrac;
       let morphT = 0;
-      if (localFrac > transStart) {
+      if (pLen > 1 && localFrac > transStart) {
         const u = Math.min(1, Math.max(0, (localFrac - transStart) / cache.morphTransFrac));
         morphT = u * u * (3 - 2 * u); // smoothstep dissolve
       }
@@ -7237,6 +7316,522 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
         vig.addColorStop(1, 'rgba(4, 4, 10, 0.36)');
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, width, height);
+      }
+    } else if (mode === 37) {
+      // 38. Laser Fire (7 Spectral Stage Archetypes: Mirror Peaks, Curtain Hills, Aurora Mountains, Glass Pipes, Prism City, LED Matrix & Laser Grid)
+      const s = seed + colorOffset * 83.7;
+      if (!sim.laserFireCaches) {
+        sim.laserFireCaches = {};
+      }
+      let cache = sim.laserFireCaches[colorOffset];
+      if (!cache || cache.seedKey !== s) {
+        cache = buildLaserFireCache(s);
+        sim.laserFireCaches[colorOffset] = cache;
+      }
+
+      const safeDt = Math.min(0.05, Math.max(0.001, dtSec)) * (prefersReducedMotion ? 0.3 : 1);
+      const audioTempo = 1 + smoothBass * 0.38 * dyn + smoothMid * 0.28 * dyn + Math.min(0.7, beatImpulse) * 0.24 * dyn;
+      cache.simTime += safeDt * stepScale * audioTempo;
+      const elapsed = cache.simTime + s * 0.02;
+      const vibrancy = Math.max(0.45, glow);
+      const lineScale = Math.max(0.72, Math.min(1.65, minDim / 780));
+      const isOverlay = colorOffset > 0 || hasCustomBackdrop;
+
+      const [pHue0, pSat0] = hexToHsl(palette[0]);
+      const [pHue1, pSat1] = hexToHsl(palette[1]);
+      const [pHue2] = hexToHsl(palette[2]);
+      const [pHue3] = hexToHsl(palette[3]);
+      const isMono = pSat0 < 8 && pSat1 < 8;
+      const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate + cache.hueBaseOffset * 0.22;
+
+      // Update silky smoothed spectrum bins (prevents harsh jitter on spires, pipes & LEDs)
+      const smoothRate = Math.min(1, safeDt * (10 + smoothBass * 8));
+      for (let i = 0; i < 128; i++) {
+        const srcIdx = Math.min(freqData.length - 1, Math.floor((i / 128) * Math.min(96, freqData.length)));
+        const target = freqData[srcIdx] / 255;
+        const curr = cache.smoothedBins[i];
+        cache.smoothedBins[i] = target > curr ? curr + (target - curr) * Math.min(1, smoothRate * 1.9) : curr + (target - curr) * smoothRate * 0.65;
+      }
+
+      const sampleLaserFreq = (u01: number): number => {
+        const u = Math.max(0, Math.min(1, u01));
+        const mapped = cache.mirrorSym ? Math.abs(u * 2 - 1) : u;
+        const f = mapped * 92;
+        const i0 = Math.max(0, Math.min(126, Math.floor(f)));
+        const frac = f - i0;
+        const base = cache.smoothedBins[i0] * (1 - frac) + cache.smoothedBins[i0 + 1] * frac;
+        const wave = 0.08 + 0.06 * Math.sin(u * 14 + elapsed * cache.waveSpeed * 2.2 * cache.waveDir);
+        return Math.min(1.18, base * (0.9 + dyn * 0.35) + wave + smoothBass * 0.1 * dyn);
+      };
+
+      const sampleFireHue = (u01: number): number => {
+        if (isMono) return 212;
+        if (pIdx > 0) {
+          const pHues = [pHue0, pHue1, pHue2, pHue3];
+          const pos = Math.max(0, Math.min(0.999, u01)) * 3;
+          const idx = Math.floor(pos);
+          const f = pos - idx;
+          const h0 = pHues[idx];
+          const h1 = pHues[idx + 1];
+          const diff = (((h1 - h0) % 360) + 540) % 360 - 180;
+          return hexWrapHue(h0 + diff * f + hueDrift * 0.55);
+        }
+        if (cache.paletteMood === 0) {
+          // Cyber Horizon: amber/orange edges -> violet -> electric blue/cyan center -> crimson/gold
+          const wave = Math.sin(u01 * Math.PI * 2 + 0.5);
+          return hexWrapHue(222 + wave * 135 + hueDrift);
+        }
+        if (cache.paletteMood === 1) {
+          // Aurora Fire: cyan/teal -> indigo -> magenta -> fiery orange/gold
+          return hexWrapHue(178 + u01 * 218 + hueDrift);
+        }
+        if (cache.paletteMood === 2) {
+          // Prism Spectrum: bold incandescent rainbow sweep
+          return hexWrapHue(18 + u01 * 320 + hueDrift);
+        }
+        // Molten Laser: gold/orange/crimson -> royal violet -> electric blue
+        return hexWrapHue(38 + Math.pow(u01, 0.9) * 240 + hueDrift);
+      };
+
+      const satBase = isMono ? 6 : Math.min(100, Math.max(68, 86 + vibrancy * 10));
+      const pLen = cache.playlist.length;
+      const rawPhase = elapsed / cache.morphPeriodSec;
+      const idxA = pLen === 1 ? 0 : ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
+      const idxB = pLen === 1 ? 0 : (idxA + 1) % pLen;
+      const localFrac = rawPhase - Math.floor(rawPhase);
+      const transStart = 1 - cache.morphTransFrac;
+      let morphT = 0;
+      if (pLen > 1 && localFrac > transStart) {
+        const u = Math.min(1, Math.max(0, (localFrac - transStart) / cache.morphTransFrac));
+        morphT = u * u * (3 - 2 * u);
+      }
+
+      const horizonY = height * (cache.horizonY + Math.sin(elapsed * 0.14) * 0.018);
+      const floorH = Math.max(60, height - horizonY);
+      const ampMax = Math.min(height * 0.44, horizonY * 0.86) * cache.scaleMult;
+
+      const renderLaserArch = (arch: LaserFireArchetype, archAlpha: number) => {
+        if (archAlpha <= 0.015) return;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, archAlpha * layerAlpha));
+
+        if (!isOverlay) {
+          const bgG = ctx.createLinearGradient(0, 0, 0, height);
+          bgG.addColorStop(0, '#010105');
+          bgG.addColorStop(Math.max(0.1, horizonY / height - 0.08), isMono ? '#0d1018' : `hsla(${sampleFireHue(0.5).toFixed(1)}, 46%, 6%, 1)`);
+          bgG.addColorStop(1, '#020208');
+          ctx.fillStyle = bgG;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.globalCompositeOperation = 'lighter';
+
+        if (arch === 'mirror-peaks') {
+          // 1. Curved glowing neon spectral peaks + glossy perspective tile mirror floor
+          const cols = Math.max(38, Math.min(84, Math.round(64 * den * cache.densityMult)));
+          const baseCurve = (u: number) => horizonY + Math.sin(u * Math.PI) * (-floorH * 0.12) + Math.pow((u - 0.5) * 2, 2) * (floorH * 0.16);
+
+          // Perspective mosaic floor tiles reflecting the spectral peaks
+          const rowsF = 11;
+          const tilesX = Math.max(20, Math.round(cols * 0.5));
+          for (let r = 0; r < rowsF; r++) {
+            const z0 = r / rowsF;
+            const z1 = (r + 1) / rowsF;
+            const p0 = Math.pow(z0, 1.85);
+            const p1 = Math.pow(z1, 1.85);
+            const y0 = horizonY + p0 * floorH;
+            const y1 = horizonY + p1 * floorH;
+            const spread0 = 0.68 + p0 * 0.72;
+            const spread1 = 0.68 + p1 * 0.72;
+            for (let c = 0; c < tilesX; c++) {
+              const u0 = c / tilesX;
+              const u1 = (c + 1) / tilesX;
+              const uMid = (u0 + u1) * 0.5;
+              const amp = sampleLaserFreq(uMid);
+              const shimmer = 0.55 + 0.45 * Math.sin(c * 2.1 + r * 1.4 - elapsed * cache.waveSpeed * 3.1 * cache.waveDir);
+              const alpha = (0.09 + amp * 0.34 * shimmer) * (1 - z0 * 0.42) * cache.reflectionStrength * 1.3;
+              if (alpha < 0.03) continue;
+              const h = sampleFireHue(uMid);
+              const x00 = width * 0.5 + (u0 - 0.5) * width * spread0;
+              const x10 = width * 0.5 + (u1 - 0.5) * width * spread0;
+              const x11 = width * 0.5 + (u1 - 0.5) * width * spread1;
+              const x01 = width * 0.5 + (u0 - 0.5) * width * spread1;
+              ctx.fillStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${isMono ? 68 : 54}%, ${Math.min(0.75, alpha).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(x00, y0);
+              ctx.lineTo(x10, y0);
+              ctx.lineTo(x11, y1 - 1);
+              ctx.lineTo(x01, y1 - 1);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Multi-layered glowing peak curtains (back soft halo -> sharp incandescent spikes)
+          for (let layerI = 0; layerI < 3; layerI++) {
+            const sc = layerI === 0 ? 1.12 : layerI === 1 ? 0.96 : 0.78;
+            const lw = (layerI === 0 ? 4.2 : layerI === 1 ? 1.9 : 1.05) * lineScale;
+            for (let i = 0; i < cols; i++) {
+              const u = i / Math.max(1, cols - 1);
+              const x = u * width;
+              const by = baseCurve(u);
+              const amp = sampleLaserFreq(u) * sc;
+              const peakH = Math.max(6, amp * ampMax);
+              const h = sampleFireHue(u);
+              const a = (layerI === 0 ? 0.24 : layerI === 1 ? 0.62 : 0.92) * Math.min(1.2, vibrancy);
+              const g = ctx.createLinearGradient(x, by, x, by - peakH);
+              g.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, ${isMono ? 86 : 64}%, ${a.toFixed(3)})`);
+              g.addColorStop(0.65, `hsla(${hexWrapHue(h + 14).toFixed(1)}, ${satBase}%, 72%, ${(a * 0.72).toFixed(3)})`);
+              g.addColorStop(1, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 40}%, 96%, ${(a * 0.95).toFixed(3)})`);
+              ctx.strokeStyle = g;
+              ctx.lineWidth = lw;
+              ctx.beginPath();
+              ctx.moveTo(x, by);
+              ctx.lineTo(x, by - peakH);
+              ctx.stroke();
+            }
+          }
+        } else if (arch === 'curtain-hills') {
+          // 2. Ultra-fine vertical needle curtain behind glowing wireframe ribbon hills
+          const needles = Math.max(60, Math.min(140, Math.round(112 * den * cache.densityMult)));
+          for (let i = 0; i < needles; i++) {
+            const u = i / Math.max(1, needles - 1);
+            const x = u * width;
+            const amp = sampleLaserFreq(u);
+            const len = height * (0.28 + amp * 0.62);
+            const h = isMono ? 212 : hexWrapHue(sampleFireHue(u * 0.55 + 0.15));
+            const ng = ctx.createLinearGradient(x, height * 0.04, x, height * 0.04 + len);
+            ng.addColorStop(0, 'rgba(0,0,0,0)');
+            ng.addColorStop(0.28, `hsla(${h.toFixed(1)}, ${satBase}%, 68%, ${(0.18 + amp * 0.36).toFixed(3)})`);
+            ng.addColorStop(1, `hsla(${hexWrapHue(h + 18).toFixed(1)}, ${satBase}%, 82%, ${(0.08 + amp * 0.2).toFixed(3)})`);
+            ctx.strokeStyle = ng;
+            ctx.lineWidth = Math.max(0.8, 1.3 * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(x, height * 0.02);
+            ctx.lineTo(x, Math.min(height, height * 0.08 + len));
+            ctx.stroke();
+          }
+
+          // Flowing multi-ribbon wireframe hills in warm fire / violet / cyan
+          const strands = Math.max(12, Math.min(24, Math.round(18 * den)));
+          const segs = 64;
+          for (let sIdx = 0; sIdx < strands; sIdx++) {
+            const f = sIdx / Math.max(1, strands - 1);
+            const baseY = height * (0.56 + f * 0.42);
+            ctx.beginPath();
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const x = u * width;
+              const freqA = sampleLaserFreq(u);
+              const hill =
+                Math.sin(u * Math.PI * 2.6 + elapsed * cache.waveSpeed * 0.9 * cache.waveDir + f * 3.1) * (height * 0.11) +
+                Math.cos(u * Math.PI * 4.4 - elapsed * cache.waveSpeed * 1.35 + f * 1.7) * (height * 0.045);
+              const y = baseY + hill * (0.75 + freqA * 0.85) - freqA * height * 0.14;
+              if (k === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            const hg = ctx.createLinearGradient(0, 0, width, 0);
+            hg.addColorStop(0, `hsla(${sampleFireHue(0.05 + f * 0.18).toFixed(1)}, ${satBase}%, 66%, ${(0.34 + f * 0.36).toFixed(3)})`);
+            hg.addColorStop(0.5, `hsla(${sampleFireHue(0.45 + f * 0.15).toFixed(1)}, ${satBase}%, 64%, ${(0.38 + f * 0.36).toFixed(3)})`);
+            hg.addColorStop(1, `hsla(${sampleFireHue(0.85 - f * 0.15).toFixed(1)}, ${satBase}%, 68%, ${(0.34 + f * 0.36).toFixed(3)})`);
+            ctx.strokeStyle = hg;
+            ctx.lineWidth = Math.max(0.8, (1.1 + f * 0.9) * lineScale);
+            ctx.stroke();
+          }
+        } else if (arch === 'aurora-mountains') {
+          // 3. Layered translucent silky aurora wave mountains + vertical light pillars + floor reflection
+          const layers = Math.max(6, Math.min(11, Math.round(8 * den)));
+          const segs = 72;
+          // Soft vertical aurora rays behind mountain crests
+          const rayCount = 26;
+          for (let r = 0; r < rayCount; r++) {
+            const u = (r + 0.5) / rayCount;
+            const amp = sampleLaserFreq(u);
+            if (amp < 0.24) continue;
+            const x = u * width;
+            const rayW = (width / rayCount) * (0.9 + amp * 0.6);
+            const h = sampleFireHue(u);
+            const rg = ctx.createLinearGradient(x, horizonY, x, horizonY - ampMax * (0.7 + amp * 0.55));
+            rg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 68%, ${(amp * 0.34).toFixed(3)})`);
+            rg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = rg;
+            ctx.fillRect(x - rayW * 0.5, horizonY - ampMax * (0.7 + amp * 0.55), rayW, ampMax * (0.7 + amp * 0.55));
+          }
+
+          for (let li = layers - 1; li >= 0; li--) {
+            const f = li / Math.max(1, layers - 1);
+            const yBase = horizonY + f * floorH * 0.16;
+            const hScale = (1 - f * 0.48) * ampMax * 1.15;
+            const pts: Array<[number, number]> = [];
+            for (let k = 0; k <= segs; k++) {
+              const u = k / segs;
+              const amp = sampleLaserFreq((u + li * 0.03) % 1);
+              const wave = Math.sin(u * Math.PI * (3 + li * 0.5) + elapsed * cache.waveSpeed * (0.7 + f * 0.6) * cache.waveDir + li * 1.3);
+              const py = yBase - Math.max(4, (amp * 0.72 + (0.5 + 0.5 * wave) * 0.42) * hScale);
+              pts.push([u * width, py]);
+            }
+
+            const fg = ctx.createLinearGradient(0, yBase - hScale, width, yBase);
+            fg.addColorStop(0, `hsla(${sampleFireHue(0.08 + f * 0.1).toFixed(1)}, ${satBase}%, ${42 + f * 24}%, ${(0.14 + (1 - f) * 0.18).toFixed(3)})`);
+            fg.addColorStop(0.5, `hsla(${sampleFireHue(0.52 - f * 0.1).toFixed(1)}, ${satBase}%, ${48 + f * 22}%, ${(0.16 + (1 - f) * 0.18).toFixed(3)})`);
+            fg.addColorStop(1, `hsla(${sampleFireHue(0.88 - f * 0.14).toFixed(1)}, ${satBase}%, ${48 + f * 22}%, ${(0.14 + (1 - f) * 0.18).toFixed(3)})`);
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.moveTo(0, yBase);
+            for (let k = 0; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+            ctx.lineTo(width, yBase);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = `hsla(${sampleFireHue(0.35 + f * 0.4).toFixed(1)}, ${isMono ? 6 : 78}%, ${76 + f * 18}%, ${(0.46 + f * 0.34).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.85, (1.2 + f * 0.6) * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k < pts.length; k++) {
+              if (k === 0) ctx.moveTo(pts[k][0], pts[k][1]);
+              else ctx.lineTo(pts[k][0], pts[k][1]);
+            }
+            ctx.stroke();
+
+            // Subtle glossy reflection beneath front waves
+            if (li <= 2) {
+              ctx.strokeStyle = `hsla(${sampleFireHue(0.35 + f * 0.35).toFixed(1)}, ${satBase}%, 62%, ${(0.24 * cache.reflectionStrength).toFixed(3)})`;
+              ctx.lineWidth = Math.max(0.7, 1.0 * lineScale);
+              ctx.beginPath();
+              for (let k = 0; k < pts.length; k++) {
+                const ry = yBase + (yBase - pts[k][1]) * 0.38;
+                if (k === 0) ctx.moveTo(pts[k][0], ry);
+                else ctx.lineTo(pts[k][0], ry);
+              }
+              ctx.stroke();
+            }
+          }
+        } else if (arch === 'glass-pipes') {
+          // 4. Tall segmented glowing cylindrical glass harmonic tubes + swirling parabolic arcs
+          const pipeCount = Math.max(20, Math.min(44, Math.round(32 * den * cache.densityMult)));
+          const pw = width / pipeCount;
+          for (let i = 0; i < pipeCount; i++) {
+            const u = (i + 0.5) / pipeCount;
+            const x = i * pw;
+            const amp = sampleLaserFreq(u);
+            const h = sampleFireHue(u);
+            const pipeTop = height * (0.04 + (1 - amp) * 0.22 * (0.4 + cache.pipeSeeds[i % cache.pipeSeeds.length] * 0.6));
+            const pg = ctx.createLinearGradient(x, pipeTop, x + pw, pipeTop);
+            pg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 68%, ${(0.28 + amp * 0.32).toFixed(3)})`);
+            pg.addColorStop(0.5, `hsla(${h.toFixed(1)}, ${satBase}%, 42%, 0.04)`);
+            pg.addColorStop(1, `hsla(${hexWrapHue(h + 16).toFixed(1)}, ${satBase}%, 72%, ${(0.3 + amp * 0.32).toFixed(3)})`);
+            ctx.fillStyle = pg;
+            ctx.fillRect(x + pw * 0.14, pipeTop, pw * 0.72, height - pipeTop);
+
+            // Glowing horizontal harmonic rings inside each glass pipe
+            const rings = 5 + Math.floor(amp * 5);
+            for (let rg = 0; rg < rings; rg++) {
+              const ry = height * (0.82 - (rg / rings) * (0.55 + amp * 0.22) - Math.sin(elapsed * 1.4 + i) * 0.02);
+              ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 58}%, 86%, ${(0.24 + amp * 0.52).toFixed(3)})`;
+              ctx.lineWidth = Math.max(0.8, 1.4 * lineScale);
+              ctx.beginPath();
+              ctx.ellipse(x + pw * 0.5, ry, pw * 0.36, pw * 0.1, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            // Crisp bright inner laser core bar
+            const barH = Math.max(12, amp * ampMax * 0.92);
+            const barG = ctx.createLinearGradient(0, height * 0.78, 0, height * 0.78 - barH);
+            barG.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, 0.85)`);
+            barG.addColorStop(1, `hsla(${hexWrapHue(h + 24).toFixed(1)}, ${isMono ? 4 : 36}%, 96%, 0.95)`);
+            ctx.fillStyle = barG;
+            ctx.fillRect(x + pw * 0.42, height * 0.78 - barH, Math.max(2, pw * 0.16), barH);
+          }
+
+          // Swirling parabolic wave arcs lacing across bottom stage
+          const arcCount = 12;
+          for (let a = 0; a < arcCount; a++) {
+            const f = a / arcCount;
+            ctx.strokeStyle = `hsla(${sampleFireHue(f + elapsed * 0.04).toFixed(1)}, ${satBase}%, 72%, ${(0.3 + smoothMid * 0.3 * dyn).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.8, 1.3 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= 56; k++) {
+              const u = k / 56;
+              const y = height * (0.74 + f * 0.22) - Math.abs(Math.sin(u * Math.PI * 3.2 + elapsed * cache.waveSpeed * 1.1 * cache.waveDir + a * 0.85)) * (height * (0.1 + smoothBass * 0.09 * dyn));
+              if (k === 0) ctx.moveTo(u * width, y);
+              else ctx.lineTo(u * width, y);
+            }
+            ctx.stroke();
+          }
+        } else if (arch === 'prism-city') {
+          // 5. Bold translucent 3D glowing glass prism towers + laser spline floor reflections
+          const pillarCount = Math.max(18, Math.min(36, Math.round(26 * den * cache.densityMult)));
+          const slotW = width / pillarCount;
+
+          // Swirling glowing laser lines across reflective dark floor
+          const laneCount = 14;
+          for (let l = 0; l < laneCount; l++) {
+            const uBase = (l + 0.5) / laneCount;
+            const lh = sampleFireHue(uBase);
+            ctx.strokeStyle = `hsla(${lh.toFixed(1)}, ${satBase}%, 72%, ${(0.34 + smoothMid * 0.26 * dyn).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.8, 1.35 * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(uBase * width, horizonY);
+            const sway = Math.sin(elapsed * 0.7 + l * 0.9) * width * 0.12;
+            const endX = width * 0.5 + (uBase - 0.5) * width * 1.55 + sway;
+            ctx.bezierCurveTo(uBase * width - sway * 0.4, horizonY + floorH * 0.35, endX + sway * 0.3, horizonY + floorH * 0.7, endX, height);
+            ctx.stroke();
+          }
+
+          for (let i = 0; i < pillarCount; i++) {
+            const u = (i + 0.5) / pillarCount;
+            const amp = sampleLaserFreq(u);
+            const h = sampleFireHue(u);
+            const pw = slotW * (0.52 + (i % 3) * 0.1);
+            const px = i * slotW + (slotW - pw) * 0.5;
+            const ph = Math.max(24, amp * ampMax * 1.25 + (cache.pipeSeeds[i % cache.pipeSeeds.length] * 48));
+            const py = horizonY - ph;
+
+            // Main translucent glass tower
+            const tg = ctx.createLinearGradient(px, py, px, horizonY);
+            tg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, ${isMono ? 92 : 76}%, 0.76)`);
+            tg.addColorStop(0.55, `hsla(${hexWrapHue(h + 14).toFixed(1)}, ${satBase}%, 58%, 0.46)`);
+            tg.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 42%, 0.18)`);
+            ctx.fillStyle = tg;
+            ctx.fillRect(px, py, pw, ph);
+
+            // Bright crisp top & vertical prism edge rims
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 44}%, 94%, 0.68)`;
+            ctx.lineWidth = Math.max(0.75, 1.15 * lineScale);
+            ctx.strokeRect(px, py, pw, ph);
+
+            // Tall upward skybeam glow extension
+            const bg = ctx.createLinearGradient(0, py, 0, 0);
+            bg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, ${(0.18 + amp * 0.24).toFixed(3)})`);
+            bg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = bg;
+            ctx.fillRect(px, 0, pw, py);
+
+            // Mirror floor reflection below horizon
+            const refH = Math.min(floorH * 0.85, ph * 0.58);
+            const rg = ctx.createLinearGradient(0, horizonY, 0, horizonY + refH);
+            rg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 66%, ${(0.38 * cache.reflectionStrength).toFixed(3)})`);
+            rg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = rg;
+            ctx.fillRect(px, horizonY, pw, refH);
+          }
+        } else if (arch === 'led-matrix') {
+          // 6. Full-height glowing LED brick matrix wall curving onto glossy grid floor
+          const cols = Math.max(26, Math.min(54, Math.round(40 * den * cache.densityMult)));
+          const rows = Math.max(18, Math.min(34, Math.round(26 * den)));
+          const cw = width / cols;
+          const rh = (horizonY - 8) / rows;
+          for (let c = 0; c < cols; c++) {
+            const u = (c + 0.5) / cols;
+            const amp = sampleLaserFreq(u);
+            const litRows = Math.max(3, Math.round(amp * rows * 1.05));
+            const h = sampleFireHue(u);
+            const x = c * cw + 1;
+            const bw = Math.max(2, cw - 2);
+            for (let r = 0; r < rows; r++) {
+              const frac = r / rows;
+              if (r > litRows && cache.pipeSeeds[(c * 13 + r) % cache.pipeSeeds.length] < 0.72) continue;
+              const isPeak = r <= litRows;
+              const y = horizonY - (r + 1) * rh;
+              const a = isPeak ? (0.38 + (1 - frac * 0.5) * 0.56) * Math.min(1.2, vibrancy) : 0.14;
+              ctx.fillStyle = `hsla(${hexWrapHue(h + (r % 3) * 6).toFixed(1)}, ${satBase}%, ${isPeak ? Math.min(92, 52 + (1 - frac) * 32) : 44}%, ${Math.min(0.95, a).toFixed(3)})`;
+              ctx.fillRect(x, y, bw, Math.max(2, rh - 1.8));
+            }
+
+            // Curved reflective floor continuation strip
+            const fSteps = 7;
+            for (let f = 0; f < fSteps; f++) {
+              const z0 = f / fSteps;
+              const z1 = (f + 1) / fSteps;
+              const y0 = horizonY + Math.pow(z0, 1.55) * floorH;
+              const y1 = horizonY + Math.pow(z1, 1.55) * floorH;
+              const s0 = 0.85 + Math.pow(z0, 1.55) * 0.55;
+              const s1 = 0.85 + Math.pow(z1, 1.55) * 0.55;
+              const xl0 = width * 0.5 + ((c / cols) - 0.5) * width * s0;
+              const xr0 = width * 0.5 + (((c + 1) / cols) - 0.5) * width * s0;
+              const xr1 = width * 0.5 + (((c + 1) / cols) - 0.5) * width * s1;
+              const xl1 = width * 0.5 + ((c / cols) - 0.5) * width * s1;
+              ctx.fillStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 58%, ${(amp * (1 - z0 * 0.72) * 0.52 * cache.reflectionStrength).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(xl0 + 0.5, y0 + 0.5);
+              ctx.lineTo(xr0 - 0.5, y0 + 0.5);
+              ctx.lineTo(xr1 - 0.5, y1 - 0.8);
+              ctx.lineTo(xl1 + 0.5, y1 - 0.8);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        } else {
+          // 7. 'laser-grid' — dense razor-sharp laser spikes + gossamer ribbons over perspective wireframe floor
+          const gridRows = 9;
+          const gridCols = 18;
+          ctx.lineWidth = Math.max(0.65, 1.0 * lineScale);
+          for (let r = 0; r <= gridRows; r++) {
+            const p = Math.pow(r / gridRows, 1.75);
+            const y = horizonY + p * floorH;
+            ctx.strokeStyle = `hsla(${sampleFireHue(0.5 + Math.sin(elapsed * 0.2) * 0.2).toFixed(1)}, ${satBase}%, 66%, ${(0.18 + (1 - p) * 0.34).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+            ctx.stroke();
+          }
+          for (let c = 0; c <= gridCols; c++) {
+            const u = c / gridCols;
+            const endX = width * 0.5 + (u - 0.5) * width * 1.95;
+            ctx.strokeStyle = `hsla(${sampleFireHue(u).toFixed(1)}, ${satBase}%, 68%, 0.36)`;
+            ctx.beginPath();
+            ctx.moveTo(u * width, horizonY);
+            ctx.lineTo(endX, height);
+            ctx.stroke();
+          }
+
+          // Vertical dense laser spike spectrum
+          const spikes = Math.max(70, Math.min(150, Math.round(120 * den * cache.densityMult)));
+          for (let i = 0; i < spikes; i++) {
+            const u = i / Math.max(1, spikes - 1);
+            const x = u * width;
+            const amp = sampleLaserFreq(u);
+            const len = Math.max(8, amp * ampMax * 1.24);
+            const h = sampleFireHue(u);
+            const sg = ctx.createLinearGradient(x, horizonY, x, horizonY - len);
+            sg.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, 0.65)`);
+            sg.addColorStop(1, `hsla(${hexWrapHue(h + 16).toFixed(1)}, ${isMono ? 4 : 42}%, 96%, 0.92)`);
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = Math.max(0.75, 1.25 * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(x, horizonY);
+            ctx.lineTo(x, horizonY - len);
+            ctx.stroke();
+          }
+
+          // Gossamer translucent wave ribbons dancing above the grid horizon
+          const waveCount = 7;
+          for (let w = 0; w < waveCount; w++) {
+            const f = w / waveCount;
+            ctx.strokeStyle = `hsla(${sampleFireHue(0.15 + f * 0.7).toFixed(1)}, ${satBase}%, 82%, ${(0.34 + f * 0.34).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.8, 1.3 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k <= 72; k++) {
+              const u = k / 72;
+              const amp = sampleLaserFreq(u);
+              const wave = Math.sin(u * Math.PI * (3 + w * 0.6) + elapsed * cache.waveSpeed * (1.1 + f * 0.5) * cache.waveDir + w);
+              const y = horizonY - (wave * 0.5 + 0.5) * (amp * ampMax * 0.42 + 22);
+              if (k === 0) ctx.moveTo(u * width, y);
+              else ctx.lineTo(u * width, y);
+            }
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      };
+
+      const archA = cache.playlist[idxA];
+      const archB = cache.playlist[idxB];
+      if (morphT <= 0.005) {
+        renderLaserArch(archA, 1.0);
+      } else {
+        renderLaserArch(archA, 1.0 - morphT * 0.9);
+        renderLaserArch(archB, morphT);
       }
     }
 

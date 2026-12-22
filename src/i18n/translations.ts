@@ -433,6 +433,7 @@ const en: Translations = {
     '35. Magic Smoke',
     '36. Mandala',
     '37. Geometric Zen',
+    '38. Laser Fire',
   ],
   palettes: [
     'Neon Purple',
@@ -699,6 +700,7 @@ const ru: Translations = {
     '35. Магический дым',
     '36. Мандала',
     '37. Геометрический Дзен',
+    '38. Лазерный Огонь',
   ],
   palettes: [
     'Неоновый Пурпур',
@@ -965,6 +967,7 @@ const uk: Translations = {
     '35. Магічний дим',
     '36. Мандала',
     '37. Геометричний Дзен',
+    '38. Лазерний Вогонь',
   ],
   palettes: [
     'Неоновий Пурпур',
@@ -1231,6 +1234,7 @@ const es: Translations = {
     '35. Humo mágico',
     '36. Mandala',
     '37. Zen Geométrico',
+    '38. Fuego Láser',
   ],
   palettes: [
     'Púrpura Neón',
@@ -1497,6 +1501,7 @@ const fr: Translations = {
     '35. Fumée magique',
     '36. Mandala',
     '37. Zen Géométrique',
+    '38. Feu Laser',
   ],
   palettes: [
     'Pourpre Néon',
@@ -1763,6 +1768,7 @@ const de: Translations = {
     '35. Magischer Rauch',
     '36. Mandala',
     '37. Geometrisches Zen',
+    '38. Laserfeuer',
   ],
   palettes: [
     'Neon-Violett',
@@ -2029,6 +2035,7 @@ const it: Translations = {
     '35. Fumo magico',
     '36. Mandala',
     '37. Zen Geometrico',
+    '38. Fuoco Laser',
   ],
   palettes: [
     'Viola Neon',
@@ -2295,6 +2302,7 @@ const pt: Translations = {
     '35. Fumaça mágica',
     '36. Mandala',
     '37. Zen Geométrico',
+    '38. Fogo Laser',
   ],
   palettes: [
     'Roxo Neon',
@@ -2561,6 +2569,7 @@ const zh: Translations = {
     '35. 魔法烟雾',
     '36. 曼陀罗',
     '37. 几何禅意',
+    '38. 激光烈焰',
   ],
   palettes: [
     '霓虹紫魅',
@@ -2827,6 +2836,7 @@ const ja: Translations = {
     '35. マジックスモーク',
     '36. 曼荼羅',
     '37. 幾何学ゼン',
+    '38. レーザーファイア',
   ],
   palettes: [
     'ネオンパープル',
@@ -3093,6 +3103,7 @@ const ko: Translations = {
     '35. 마법의 연기',
     '36. 만다라',
     '37. 기하학적 젠',
+    '38. 레이저 파이어',
   ],
   palettes: [
     '네온 퍼플',
@@ -3359,6 +3370,7 @@ const tr: Translations = {
     '35. Büyülü Duman',
     '36. Mandala',
     '37. Geometrik Zen',
+    '38. Lazer Ateşi',
   ],
   palettes: [
     'Neon Mor',
@@ -3625,6 +3637,7 @@ const pl: Translations = {
     '35. Magiczny dym',
     '36. Mandala',
     '37. Geometryczny Zen',
+    '38. Laserowy Ogień',
   ],
   palettes: [
     'Neonowy Fiolet',
@@ -3891,6 +3904,7 @@ const ar: Translations = {
     '35. الدخان السحري',
     '36. ماندالا',
     '37. زن هندسي',
+    '38. نار الليزر',
   ],
   palettes: [
     'بنفسجي نيون',
@@ -4157,6 +4171,7 @@ const hi: Translations = {
     '35. जादुई धुआँ',
     '36. मंडला',
     '37. ज्यामितीय ज़ेन',
+    '38. लेज़र फायर',
   ],
   palettes: [
     'निऑन पर्पल',
@@ -4423,6 +4438,7 @@ const uz: Translations = {
     '35. Sehrli tutun',
     '36. Mandala',
     '37. Geometrik Zen',
+    '38. Lazer Olovi',
   ],
   palettes: [
     'Neon Binafsha',
@@ -4689,6 +4705,7 @@ const kk: Translations = {
     '35. Сиқырлы түтін',
     '36. Мандала',
     '37. Геометриялық Дзен',
+    '38. Лазерлік От',
   ],
   palettes: [
     'Неон Күлгін',

@@ -29,7 +29,7 @@ export function getStageMediaTransitionDurationSec(intervalSec: number): number 
 }
 
 // Ambient/backdrop layers that blend cleanly behind any foreground visualizer without clutter
-export const AMBIENT_MIX_POOL = [0, 4, 8, 9, 10, 11, 12, 13, 16, 19, 20, 22, 24, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36];
+export const AMBIENT_MIX_POOL = [0, 4, 8, 9, 10, 11, 12, 13, 16, 19, 20, 22, 24, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37];
 
 export function pickRandomMixLayers(primaryMode: number, count: number): number[] {
   if (count <= 0) return [];
@@ -103,6 +103,7 @@ export const VIZ_MODES: VizModeConfig[] = [
   { id: 34, label: '35. Magic Smoke' },
   { id: 35, label: '36. Mandala' },
   { id: 36, label: '37. Geometric Zen' },
+  { id: 37, label: '38. Laser Fire' },
 ];
 
 export const PALETTES: PaletteConfig[] = [
