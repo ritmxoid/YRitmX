@@ -436,6 +436,8 @@ const en: Translations = {
     '38. Laser Fire',
     '39. Cosmic Wind',
     '40. Photon Dance',
+    '41. Electro Spiral',
+    '42. Radiant Rings',
   ],
   palettes: [
     'Neon Purple',
@@ -705,6 +707,8 @@ const ru: Translations = {
     '38. Лазерный Огонь',
     '39. Космический Ветер',
     '40. Фотонные Танцы',
+    '41. Электроспираль',
+    '42. Сияющие Кольца',
   ],
   palettes: [
     'Неоновый Пурпур',
@@ -974,6 +978,8 @@ const uk: Translations = {
     '38. Лазерний Вогонь',
     '39. Космічний Вітер',
     '40. Фотонні Танці',
+    '41. Електроспіраль',
+    '42. Сяючі Кільця',
   ],
   palettes: [
     'Неоновий Пурпур',
@@ -1243,6 +1249,8 @@ const es: Translations = {
     '38. Fuego Láser',
     '39. Viento Cósmico',
     '40. Danza de Fotones',
+    '41. Electro Espiral',
+    '42. Anillos Radiantes',
   ],
   palettes: [
     'Púrpura Neón',
@@ -1512,6 +1520,8 @@ const fr: Translations = {
     '38. Feu Laser',
     '39. Vent Cosmique',
     '40. Danse des Photons',
+    '41. Électro Spirale',
+    '42. Anneaux Rayonnants',
   ],
   palettes: [
     'Pourpre Néon',
@@ -1781,6 +1791,8 @@ const de: Translations = {
     '38. Laserfeuer',
     '39. Kosmischer Wind',
     '40. Photonentanz',
+    '41. Elektrospirale',
+    '42. Strahlende Ringe',
   ],
   palettes: [
     'Neon-Violett',
@@ -2050,6 +2062,8 @@ const it: Translations = {
     '38. Fuoco Laser',
     '39. Vento Cosmico',
     '40. Danza dei Fotoni',
+    '41. Elettro Spirale',
+    '42. Anelli Radianti',
   ],
   palettes: [
     'Viola Neon',
@@ -2319,6 +2333,8 @@ const pt: Translations = {
     '38. Fogo Laser',
     '39. Vento Cósmico',
     '40. Dança de Fótons',
+    '41. Eletroespiral',
+    '42. Anéis Radiantes',
   ],
   palettes: [
     'Roxo Neon',
@@ -2588,6 +2604,8 @@ const zh: Translations = {
     '38. 激光烈焰',
     '39. 宇宙之风',
     '40. 光子之舞',
+    '41. 电子螺旋',
+    '42. 璀璨光环',
   ],
   palettes: [
     '霓虹紫魅',
@@ -2857,6 +2875,8 @@ const ja: Translations = {
     '38. レーザーファイア',
     '39. 宇宙の風',
     '40. 光子の舞',
+    '41. エレクトロスパイラル',
+    '42. 輝くリング',
   ],
   palettes: [
     'ネオンパープル',
@@ -3126,6 +3146,8 @@ const ko: Translations = {
     '38. 레이저 파이어',
     '39. 우주 바람',
     '40. 광자 댄스',
+    '41. 일렉트로 스파이럴',
+    '42. 빛나는 링',
   ],
   palettes: [
     '네온 퍼플',
@@ -3395,6 +3417,8 @@ const tr: Translations = {
     '38. Lazer Ateşi',
     '39. Kozmik Rüzgar',
     '40. Foton Dansı',
+    '41. Elektro Spiral',
+    '42. Parlak Halkalar',
   ],
   palettes: [
     'Neon Mor',
@@ -3664,6 +3688,8 @@ const pl: Translations = {
     '38. Laserowy Ogień',
     '39. Kosmiczny Wiatr',
     '40. Taniec Fotonów',
+    '41. Elektrospirala',
+    '42. Świetliste Pierścienie',
   ],
   palettes: [
     'Neonowy Fiolet',
@@ -3933,6 +3959,8 @@ const ar: Translations = {
     '38. نار الليزر',
     '39. الرياح الكونية',
     '40. رقصة الفوتونات',
+    '41. اللولب الكهربائي',
+    '42. الحلقات المتألقة',
   ],
   palettes: [
     'بنفسجي نيون',
@@ -4202,6 +4230,8 @@ const hi: Translations = {
     '38. लेज़र फायर',
     '39. ब्रह्मांडीय पवन',
     '40. फोटॉन नृत्य',
+    '41. इलेक्ट्रो स्पाइरल',
+    '42. चमकते छल्ले',
   ],
   palettes: [
     'निऑन पर्पल',
@@ -4471,6 +4501,8 @@ const uz: Translations = {
     '38. Lazer Olovi',
     '39. Kosmik Shamol',
     '40. Foton Raqsi',
+    '41. Elektro Spiral',
+    '42. Nurli Halqalar',
   ],
   palettes: [
     'Neon Binafsha',
@@ -4740,6 +4772,8 @@ const kk: Translations = {
     '38. Лазерлік От',
     '39. Ғарыштық Жел',
     '40. Фотон Биі',
+    '41. Электроспираль',
+    '42. Жарқыраған Сақиналар',
   ],
   palettes: [
     'Неон Күлгін',

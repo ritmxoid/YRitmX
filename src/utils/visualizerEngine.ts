@@ -609,6 +609,138 @@ export interface VisualizerSimState {
   laserFireCaches?: Record<number, LaserFireCache>;
   cosmicWindCaches?: Record<number, CosmicWindCache>;
   photonDanceCaches?: Record<number, PhotonDanceCache>;
+  electroSpiralCaches?: Record<number, ElectroSpiralCache>;
+  radiantRingsCaches?: Record<number, RadiantRingsCache>;
+}
+
+type ElectroSpiralArchetype =
+  | 'eq-vortex'
+  | 'cyber-corridor'
+  | 'arc-turbine'
+  | 'event-horizon'
+  | 'plasma-funnel'
+  | 'glass-helix'
+  | 'fractal-bloom';
+
+interface SpiralArcSeg {
+  ring: number;
+  startAngle: number;
+  span: number;
+  speed: number;
+  width: number;
+  colorSlot: number;
+  phase: number;
+}
+
+interface SpiralWarpStreak {
+  angle: number;
+  zOffset: number;
+  len: number;
+  speed: number;
+  colorSlot: number;
+  phase: number;
+}
+
+interface ElectroSpiralCache {
+  seedKey: number;
+  playlist: ElectroSpiralArchetype[];
+  morphPeriodSec: number;
+  morphTransFrac: number;
+  paletteMood: 0 | 1 | 2 | 3;
+  hueBaseOffset: number;
+  hueDriftRate: number;
+  scaleMult: number;
+  spinDir: 1 | -1;
+  travelDir: 1 | -1;
+  flipPeriodSec: number;
+  evertPeriodSec: number;
+  speedIterations: number[];
+  speedPeriodSec: number;
+  sides: number;
+  armCount: number;
+  densityMult: number;
+  arcs: SpiralArcSeg[];
+  streaks: SpiralWarpStreak[];
+  ribbonSeeds: number[];
+  flarePeriodSec: number;
+  flareIntensity: number;
+  armWidthSeeds: number[];
+  splashDrops: Array<{
+    angle: number;
+    z0: number;
+    size: number;
+    speed: number;
+    colorSlot: number;
+    stretch: number;
+    phase: number;
+  }>;
+  simTime: number;
+  warpDist: number;
+  spinAngle: number;
+  smoothedWave: Float32Array;
+  smoothedFreq: Float32Array;
+  prevEnergy: number;
+  surgePulse: number;
+}
+
+type RadiantRingsArchetype =
+  | 'tilted-orbit'
+  | 'violet-nova'
+  | 'cyber-hud'
+  | 'circuit-tunnel'
+  | 'data-vortex'
+  | 'curved-portal'
+  | 'mirror-rings';
+
+interface RadiantRingArc {
+  ring: number;
+  startAngle: number;
+  span: number;
+  speed: number;
+  width: number;
+  colorSlot: number;
+  phase: number;
+  hasBead: boolean;
+}
+
+interface RadiantRingDash {
+  angle: number;
+  zOffset: number;
+  len: number;
+  speed: number;
+  width: number;
+  colorSlot: number;
+  phase: number;
+}
+
+interface RadiantRingsCache {
+  seedKey: number;
+  playlist: RadiantRingsArchetype[];
+  morphPeriodSec: number;
+  morphTransFrac: number;
+  paletteMood: 0 | 1 | 2 | 3;
+  hueBaseOffset: number;
+  hueDriftRate: number;
+  scaleMult: number;
+  tiltAngle: number;
+  ovalAspect: number;
+  spinDir: 1 | -1;
+  travelDir: 1 | -1;
+  flipPeriodSec: number;
+  evertPeriodSec: number;
+  speedIterations: number[];
+  speedPeriodSec: number;
+  densityMult: number;
+  arcs: RadiantRingArc[];
+  dashes: RadiantRingDash[];
+  circuitSeeds: number[];
+  simTime: number;
+  warpDist: number;
+  spinAngle: number;
+  smoothedWave: Float32Array;
+  smoothedFreq: Float32Array;
+  prevEnergy: number;
+  ringPulse: number;
 }
 
 type PhotonDanceArchetype =
@@ -2905,6 +3037,185 @@ function buildPhotonDanceCache(seedKey: number): PhotonDanceCache {
     smoothedFreq: new Float32Array(96),
     prevEnergy: 0,
     photonPulse: 0,
+  };
+}
+
+function buildElectroSpiralCache(seedKey: number): ElectroSpiralCache {
+  const rand = createHexSeededRandom(seedKey * 59.37 + 3491.19);
+  const allArch: ElectroSpiralArchetype[] = [
+    'eq-vortex',
+    'cyber-corridor',
+    'arc-turbine',
+    'event-horizon',
+    'plasma-funnel',
+    'glass-helix',
+    'fractal-bloom',
+  ];
+  const shuffled = allArch.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  // Weighted selection: 65% single evolving form for the whole track, 23% 2-3 forms, 12% full 7-form cycle
+  const seqRoll = rand();
+  const pickCount = seqRoll < 0.65 ? 1 : seqRoll < 0.88 ? (rand() > 0.5 ? 2 : 3) : shuffled.length;
+  const playlist = shuffled.slice(0, pickCount);
+
+  const arcs: SpiralArcSeg[] = Array.from({ length: 78 }, (_, i) => ({
+    ring: i % 16,
+    startAngle: rand() * Math.PI * 2,
+    span: 0.25 + rand() * 1.45,
+    speed: (0.4 + rand() * 1.4) * (rand() > 0.35 ? 1 : -1),
+    width: 1.4 + Math.pow(rand(), 1.5) * 6.5,
+    colorSlot: Math.floor(rand() * 4),
+    phase: rand() * Math.PI * 2,
+  }));
+
+  const streaks: SpiralWarpStreak[] = Array.from({ length: 110 }, () => ({
+    angle: rand() * Math.PI * 2,
+    zOffset: rand(),
+    len: 0.08 + rand() * 0.22,
+    speed: 0.55 + rand() * 1.25,
+    colorSlot: Math.floor(rand() * 4),
+    phase: rand() * Math.PI * 2,
+  }));
+
+  // 5-iteration random warp speed steps (from slow hypnotic drift to blazing hyperdrive)
+  const speedBase = [0.38, 0.72, 1.08, 1.56, 2.25];
+  const speedIterations = Array.from({ length: 5 }, (_, i) => speedBase[i] * (0.85 + rand() * 0.32));
+  for (let i = speedIterations.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = speedIterations[i];
+    speedIterations[i] = speedIterations[j];
+    speedIterations[j] = tmp;
+  }
+
+  return {
+    seedKey,
+    playlist,
+    morphPeriodSec: 16 + rand() * 10,
+    morphTransFrac: 0.28 + rand() * 0.14,
+    paletteMood: Math.floor(rand() * 4) as 0 | 1 | 2 | 3,
+    hueBaseOffset: (rand() - 0.5) * 320,
+    hueDriftRate: 3.8 + rand() * 8.2,
+    scaleMult: 0.9 + rand() * 0.24,
+    spinDir: rand() > 0.5 ? 1 : -1,
+    travelDir: rand() > 0.35 ? 1 : -1,
+    flipPeriodSec: 11 + rand() * 10,
+    evertPeriodSec: 14 + rand() * 12,
+    speedIterations,
+    speedPeriodSec: 6.5 + rand() * 4.5,
+    sides: [6, 8, 10, 12][Math.floor(rand() * 4)],
+    armCount: 5 + Math.floor(rand() * 6),
+    densityMult: 0.84 + rand() * 0.34,
+    arcs,
+    streaks,
+    ribbonSeeds: Array.from({ length: 48 }, () => rand()),
+    flarePeriodSec: 9 + rand() * 8,
+    flareIntensity: 0.72 + rand() * 0.68,
+    armWidthSeeds: Array.from({ length: 48 }, () => 0.48 + rand() * 1.38),
+    splashDrops: Array.from({ length: 92 }, () => ({
+      angle: rand() * Math.PI * 2,
+      z0: rand(),
+      size: 1.6 + Math.pow(rand(), 1.6) * 8.5,
+      speed: 0.42 + rand() * 1.15,
+      colorSlot: Math.floor(rand() * 4),
+      stretch: 1.6 + rand() * 4.8,
+      phase: rand() * Math.PI * 2,
+    })),
+    simTime: 0,
+    warpDist: 0,
+    spinAngle: 0,
+    smoothedWave: new Float32Array(128),
+    smoothedFreq: new Float32Array(96),
+    prevEnergy: 0,
+    surgePulse: 0,
+  };
+}
+
+function buildRadiantRingsCache(seedKey: number): RadiantRingsCache {
+  const rand = createHexSeededRandom(seedKey * 67.13 + 4219.83);
+  const allArch: RadiantRingsArchetype[] = [
+    'tilted-orbit',
+    'violet-nova',
+    'cyber-hud',
+    'circuit-tunnel',
+    'data-vortex',
+    'curved-portal',
+    'mirror-rings',
+  ];
+  const shuffled = allArch.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  // Weighted selection: 65% single evolving form for whole track, 23% 2-3 forms, 12% full 7-form cycle
+  const seqRoll = rand();
+  const pickCount = seqRoll < 0.65 ? 1 : seqRoll < 0.88 ? (rand() > 0.5 ? 2 : 3) : shuffled.length;
+  const playlist = shuffled.slice(0, pickCount);
+
+  const arcs: RadiantRingArc[] = Array.from({ length: 84 }, (_, i) => ({
+    ring: i % 14,
+    startAngle: rand() * Math.PI * 2,
+    span: 0.3 + rand() * 1.85,
+    speed: (0.35 + rand() * 1.35) * (rand() > 0.38 ? 1 : -1),
+    width: 1.2 + Math.pow(rand(), 1.45) * 6.8,
+    colorSlot: Math.floor(rand() * 4),
+    phase: rand() * Math.PI * 2,
+    hasBead: rand() > 0.42,
+  }));
+
+  const dashes: RadiantRingDash[] = Array.from({ length: 120 }, () => ({
+    angle: rand() * Math.PI * 2,
+    zOffset: rand(),
+    len: 0.04 + rand() * 0.16,
+    speed: 0.45 + rand() * 1.35,
+    width: 0.9 + Math.pow(rand(), 1.6) * 3.8,
+    colorSlot: Math.floor(rand() * 4),
+    phase: rand() * Math.PI * 2,
+  }));
+
+  const speedBase = [0.36, 0.7, 1.05, 1.52, 2.18];
+  const speedIterations = Array.from({ length: 5 }, (_, i) => speedBase[i] * (0.85 + rand() * 0.32));
+  for (let i = speedIterations.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = speedIterations[i];
+    speedIterations[i] = speedIterations[j];
+    speedIterations[j] = tmp;
+  }
+
+  return {
+    seedKey,
+    playlist,
+    morphPeriodSec: 16 + rand() * 10,
+    morphTransFrac: 0.28 + rand() * 0.14,
+    paletteMood: Math.floor(rand() * 4) as 0 | 1 | 2 | 3,
+    hueBaseOffset: (rand() - 0.5) * 300,
+    hueDriftRate: 3.4 + rand() * 7.6,
+    scaleMult: 0.9 + rand() * 0.24,
+    tiltAngle: -0.58 + (rand() - 0.5) * 0.65,
+    ovalAspect: 0.56 + rand() * 0.28,
+    spinDir: rand() > 0.5 ? 1 : -1,
+    travelDir: rand() > 0.38 ? 1 : -1,
+    flipPeriodSec: 12 + rand() * 10,
+    evertPeriodSec: 15 + rand() * 11,
+    speedIterations,
+    speedPeriodSec: 6.5 + rand() * 4.5,
+    densityMult: 0.85 + rand() * 0.32,
+    arcs,
+    dashes,
+    circuitSeeds: Array.from({ length: 96 }, () => rand()),
+    simTime: 0,
+    warpDist: 0,
+    spinAngle: 0,
+    smoothedWave: new Float32Array(128),
+    smoothedFreq: new Float32Array(96),
+    prevEnergy: 0,
+    ringPulse: 0,
   };
 }
 
@@ -9422,6 +9733,1148 @@ export function stepAndRenderVisualizerFrame(params: RenderVisualizerFrameParams
       } else {
         renderPhotonArch(archA, 1.0 - morphT * 0.9);
         renderPhotonArch(archB, morphT);
+      }
+    } else if (mode === 40) {
+      // 41. Electro Spiral (7 Tunnel/Spiral Archetypes: EQ Vortex, Cyber Corridor, Arc Turbine, Event Horizon, Plasma Funnel, Glass Helix & Fractal Bloom)
+      const s = seed + colorOffset * 121.6;
+      if (!sim.electroSpiralCaches) {
+        sim.electroSpiralCaches = {};
+      }
+      let cache = sim.electroSpiralCaches[colorOffset];
+      if (!cache || cache.seedKey !== s) {
+        cache = buildElectroSpiralCache(s);
+        sim.electroSpiralCaches[colorOffset] = cache;
+      }
+
+      const safeDt = Math.min(0.05, Math.max(0.001, dtSec)) * (prefersReducedMotion ? 0.25 : 1);
+      const instantEnergy = smoothBass * 0.48 + smoothMid * 0.32 + smoothHigh * 0.2;
+      const energyJump = Math.max(0, instantEnergy - cache.prevEnergy) * 5.8;
+      cache.prevEnergy = instantEnergy;
+      const beatBurst = Math.min(1.0, Math.max(0, beatImpulse) * 0.72 + energyJump);
+      cache.surgePulse = Math.max(cache.surgePulse * Math.exp(-safeDt * 5.5), Math.min(1.45, beatBurst + smoothHigh * 0.24));
+
+      const audioTempo = 1 + smoothBass * 0.52 * dyn + smoothMid * 0.32 * dyn + cache.surgePulse * 0.32 * dyn;
+      cache.simTime += safeDt * stepScale * audioTempo;
+      const elapsed = cache.simTime + s * 0.029;
+      const pulse = cache.surgePulse;
+      const vibrancy = Math.max(0.55, glow);
+      const lineScale = Math.max(0.72, Math.min(1.65, minDim / 780));
+      const isOverlay = colorOffset > 0 || hasCustomBackdrop;
+
+      // 5-iteration smooth warp speed modulation (slow drift <-> blazing hyperdrive)
+      const sPhase = elapsed / cache.speedPeriodSec;
+      const sIdx0 = ((Math.floor(sPhase) % 5) + 5) % 5;
+      const sIdx1 = (sIdx0 + 1) % 5;
+      const sFrac = sPhase - Math.floor(sPhase);
+      const sEase = sFrac * sFrac * (3 - 2 * sFrac);
+      const speedMult = cache.speedIterations[sIdx0] * (1 - sEase) + cache.speedIterations[sIdx1] * sEase;
+
+      // Dynamic forward/reverse tunnel travel & smooth inside-out eversion twist
+      const travelWave = Math.sin(elapsed / cache.flipPeriodSec * Math.PI * 2);
+      const travelSign = travelWave >= -0.22 ? cache.travelDir : -cache.travelDir;
+      const travelFactor = travelSign * (0.45 + Math.abs(travelWave) * 0.55);
+      const spinWave = Math.cos(elapsed / (cache.flipPeriodSec * 1.18) * Math.PI * 2);
+      const spinFactor = cache.spinDir * (0.35 + spinWave * 0.95);
+      // Smooth eversion scalar (-1..+1): flips spiral curvature & tunnel perspective inside-out like a wormhole
+      const evert = Math.sin((elapsed / cache.evertPeriodSec) * Math.PI * 2);
+      const evertMix = evert; // -1 inverted <-> +1 normal
+
+      cache.warpDist += safeDt * speedMult * travelFactor * (0.72 + smoothBass * 0.65 + pulse * 0.55);
+      cache.spinAngle += safeDt * speedMult * spinFactor * (0.62 + smoothMid * 0.55 + pulse * 0.35);
+
+      // Fast-attack waveform & spectrum tracking
+      const waveLen = timeData.length || 128;
+      const wAtk = Math.min(1, safeDt * 24);
+      const wDec = Math.min(1, safeDt * 11);
+      for (let i = 0; i < 128; i++) {
+        const ti = Math.min(waveLen - 1, Math.floor((i / 128) * waveLen));
+        const raw = ((timeData[ti] ?? 128) - 128) / 128;
+        const curr = cache.smoothedWave[i];
+        cache.smoothedWave[i] = Math.abs(raw) > Math.abs(curr) ? curr + (raw - curr) * wAtk : curr + (raw - curr) * wDec;
+      }
+      const fAtk = Math.min(1, safeDt * 18);
+      const fDec = Math.min(1, safeDt * 7.5);
+      for (let i = 0; i < 96; i++) {
+        const fi = Math.min(freqData.length - 1, Math.floor((i / 96) * Math.min(96, freqData.length)));
+        const raw = (freqData[fi] ?? 0) / 255;
+        const curr = cache.smoothedFreq[i];
+        cache.smoothedFreq[i] = raw > curr ? curr + (raw - curr) * fAtk : curr + (raw - curr) * fDec;
+      }
+
+      const sampleSpiralFreq = (u01: number): number => {
+        const u = ((u01 % 1) + 1) % 1;
+        const sym = Math.abs(u * 2 - 1);
+        const f = sym * 88;
+        const i0 = Math.max(0, Math.min(94, Math.floor(f)));
+        const frac = f - i0;
+        return cache.smoothedFreq[i0] * (1 - frac) + cache.smoothedFreq[i0 + 1] * frac;
+      };
+
+      const sampleWaveOsc = (u01: number): number => {
+        const u = ((u01 % 1) + 1) % 1;
+        const f = u * 126;
+        const i0 = Math.max(0, Math.min(126, Math.floor(f)));
+        const frac = f - i0;
+        return cache.smoothedWave[i0] * (1 - frac) + cache.smoothedWave[i0 + 1] * frac;
+      };
+
+      const [pHue0, pSat0] = hexToHsl(palette[0]);
+      const [pHue1, pSat1] = hexToHsl(palette[1]);
+      const [pHue2] = hexToHsl(palette[2]);
+      const [pHue3] = hexToHsl(palette[3]);
+      const isMono = pSat0 < 8 && pSat1 < 8;
+      const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate + cache.hueBaseOffset * 0.24;
+
+      const sampleSpiralHue = (u01: number, slot = 0): number => {
+        if (isMono) return 212;
+        if (pIdx > 0) {
+          const pHues = [pHue0, pHue1, pHue2, pHue3];
+          const pos = (Math.max(0, Math.min(0.999, ((u01 % 1) + 1) % 1)) * 3 + slot * 0.45) % 3;
+          const idx = Math.floor(pos);
+          const f = pos - idx;
+          const h0 = pHues[idx];
+          const h1 = pHues[(idx + 1) % 4];
+          const diff = (((h1 - h0) % 360) + 540) % 360 - 180;
+          return hexWrapHue(h0 + diff * f + hueDrift * 0.5);
+        }
+        if (cache.paletteMood === 0) {
+          // Electric Cyan & Hot Magenta Cyber Tunnel
+          return hexWrapHue(slot % 2 === 0 ? 192 + u01 * 28 + hueDrift * 0.35 : 318 + u01 * 28 + hueDrift * 0.35);
+        }
+        if (cache.paletteMood === 1) {
+          // Event Horizon Violet/Pink/Cyan
+          return hexWrapHue(196 + ((u01 * 148 + slot * 26) % 165) + hueDrift * 0.35);
+        }
+        if (cache.paletteMood === 2) {
+          // Molten Gold -> Hot Pink -> Electric Cyan
+          const stops = [32, 326, 276, 194];
+          return hexWrapHue(stops[((slot % 4) + 4) % 4] + (u01 - 0.5) * 34 + hueDrift * 0.36);
+        }
+        // Full Plasma Rainbow Vortex
+        return hexWrapHue(u01 * 360 + slot * 36 + hueDrift * 0.65);
+      };
+
+      const satBase = isMono ? 6 : Math.min(100, Math.max(72, 90 + vibrancy * 8));
+      const pLen = cache.playlist.length;
+      const rawPhase = elapsed / cache.morphPeriodSec;
+      const idxA = pLen === 1 ? 0 : ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
+      const idxB = pLen === 1 ? 0 : (idxA + 1) % pLen;
+      const localFrac = rawPhase - Math.floor(rawPhase);
+      const transStart = 1 - cache.morphTransFrac;
+      let morphT = 0;
+      if (pLen > 1 && localFrac > transStart) {
+        const u = Math.min(1, Math.max(0, (localFrac - transStart) / cache.morphTransFrac));
+        morphT = u * u * (3 - 2 * u);
+      }
+
+      // Eccentric gently drifting vanishing point for vivid 3D swooping flight
+      const vx = width * (0.5 + Math.sin(elapsed * 0.24) * 0.08 * cache.scaleMult);
+      const vy = height * (0.5 + Math.cos(elapsed * 0.19) * 0.07 * cache.scaleMult);
+      const maxR = Math.hypot(width, height) * 0.62 * cache.scaleMult;
+      const warpPhase = ((cache.warpDist % 1) + 1) % 1;
+
+      const drawCoreGlow = (x: number, y: number, rad: number, h: number, a: number) => {
+        const safeR = Math.max(2, rad);
+        const safeA = Math.max(0, Math.min(1, a));
+        if (safeA <= 0.01) return;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, safeR);
+        g.addColorStop(0, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 42}%, 96%, ${safeA.toFixed(3)})`);
+        g.addColorStop(0.35, `hsla(${h.toFixed(1)}, ${satBase}%, 62%, ${(safeA * 0.58).toFixed(3)})`);
+        g.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 48%, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, safeR, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      const renderSpiralArch = (arch: ElectroSpiralArchetype, archAlpha: number) => {
+        if (archAlpha <= 0.015) return;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, archAlpha * layerAlpha));
+
+        if (!isOverlay) {
+          const bgH = isMono ? 215 : sampleSpiralHue(0.3, 0);
+          const bgG = ctx.createRadialGradient(vx, vy, minDim * 0.04, vx, vy, Math.max(width, height) * 0.78);
+          bgG.addColorStop(0, arch === 'eq-vortex' || arch === 'cyber-corridor' ? `hsla(${bgH.toFixed(1)}, ${isMono ? 8 : 72}%, 16%, 1)` : '#020208');
+          bgG.addColorStop(0.55, `hsla(${hexWrapHue(bgH + 40).toFixed(1)}, ${isMono ? 6 : 54}%, 5%, 1)`);
+          bgG.addColorStop(1, '#010104');
+          ctx.fillStyle = bgG;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.translate(vx, vy);
+        ctx.rotate(Math.sin(elapsed * 0.17) * 0.14);
+        ctx.globalCompositeOperation = 'lighter';
+
+        // Periodic smear/dissolve breathing wave: sharp electric <-> wide dissolving paint-splash plumes
+        const smearWave = 0.5 + 0.5 * Math.sin((elapsed / cache.flarePeriodSec) * Math.PI * 2 + 0.4);
+        const smearBoost = (0.35 + Math.pow(smearWave, 1.35) * 0.95) * cache.flareIntensity * (0.8 + pulse * 0.32);
+
+        // Helper: draws a tapered, randomly widening spiral plume filled with a dissolving gradient (thin sharp core -> wide transparent smear)
+        const drawFlaredPlume = (
+          pts: Array<{ x: number; y: number }>,
+          wStart: number,
+          wEnd: number,
+          hStart: number,
+          hEnd: number,
+          alphaPeak: number,
+          seedOffset: number
+        ) => {
+          if (pts.length < 3 || alphaPeak <= 0.015) return;
+          const left: Array<{ x: number; y: number }> = [];
+          const right: Array<{ x: number; y: number }> = [];
+          for (let k = 0; k < pts.length; k++) {
+            const t = k / (pts.length - 1);
+            const pPrev = pts[Math.max(0, k - 1)];
+            const pNext = pts[Math.min(pts.length - 1, k + 1)];
+            const dx = pNext.x - pPrev.x;
+            const dy = pNext.y - pPrev.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const randWobble = 0.72 + 0.48 * Math.sin(t * 7.5 + elapsed * 1.4 + seedOffset * 6.2);
+            const halfW = (wStart + (wEnd - wStart) * Math.pow(t, 1.45)) * randWobble * 0.5;
+            left.push({ x: pts[k].x + nx * halfW, y: pts[k].y + ny * halfW });
+            right.push({ x: pts[k].x - nx * halfW, y: pts[k].y - ny * halfW });
+          }
+          const p0 = pts[0];
+          const pLast = pts[pts.length - 1];
+          const grad = ctx.createLinearGradient(p0.x, p0.y, pLast.x, pLast.y);
+          grad.addColorStop(0, `hsla(${hStart.toFixed(1)}, ${isMono ? 4 : 38}%, 92%, ${Math.min(0.9, alphaPeak * 0.85).toFixed(3)})`);
+          grad.addColorStop(0.32, `hsla(${hexWrapHue((hStart + hEnd) * 0.5).toFixed(1)}, ${satBase}%, 68%, ${Math.min(0.85, alphaPeak).toFixed(3)})`);
+          grad.addColorStop(0.72, `hsla(${hEnd.toFixed(1)}, ${satBase}%, 58%, ${(alphaPeak * 0.36).toFixed(3)})`);
+          grad.addColorStop(1, `hsla(${hEnd.toFixed(1)}, ${satBase}%, 48%, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          for (let k = 0; k < left.length; k++) {
+            if (k === 0) ctx.moveTo(left[k].x, left[k].y);
+            else ctx.lineTo(left[k].x, left[k].y);
+          }
+          for (let k = right.length - 1; k >= 0; k--) {
+            ctx.lineTo(right[k].x, right[k].y);
+          }
+          ctx.closePath();
+          ctx.fill();
+        };
+
+        // Helper: glowing radial smear/splash droplets flying out from widening arms and dissolving into darkness
+        const drawSplashSpray = (intensity: number) => {
+          if (intensity <= 0.08) return;
+          const count = Math.min(cache.splashDrops.length, Math.round(cache.splashDrops.length * Math.min(1, 0.4 + intensity * 0.55)));
+          for (let i = 0; i < count; i++) {
+            const d = cache.splashDrops[i];
+            const z = ((d.z0 + cache.warpDist * d.speed * 0.85) % 1 + 1) % 1;
+            const r0 = maxR * (0.14 + Math.pow(z, 1.5) * 0.96);
+            const r1 = r0 + d.size * d.stretch * (0.65 + smearBoost * 1.45 + pulse * 0.65) * lineScale;
+            const ang = d.angle + cache.spinAngle * 0.38 + evertMix * 0.75 * z + Math.sin(elapsed * 1.1 + d.phase) * 0.08;
+            const h = isMono ? 212 : sampleSpiralHue(z, d.colorSlot);
+            const fade = Math.sin(z * Math.PI) * Math.min(0.88, 0.22 + intensity * 0.42);
+            const x0 = Math.cos(ang) * r0;
+            const y0 = Math.sin(ang) * r0;
+            const x1 = Math.cos(ang) * r1;
+            const y1 = Math.sin(ang) * r1;
+            const sg = ctx.createLinearGradient(x0, y0, x1, y1);
+            sg.addColorStop(0, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 42}%, 94%, ${fade.toFixed(3)})`);
+            sg.addColorStop(0.55, `hsla(${hexWrapHue(h + 22).toFixed(1)}, ${satBase}%, 64%, ${(fade * 0.55).toFixed(3)})`);
+            sg.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 52%, 0)`);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = Math.max(1.2, d.size * (0.55 + z * 1.55) * (0.7 + smearBoost * 0.45) * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+          }
+        };
+
+        if (arch === 'eq-vortex') {
+          // 1. Spiral neon EQ tunnel rings + inward radial blue spectrum teeth + flared dissolving smear arms + high-speed warp streaks
+          const smearArms = 6;
+          for (let a = 0; a < smearArms; a++) {
+            const af = a / smearArms;
+            const baseA = af * Math.PI * 2 + cache.spinAngle * 0.55;
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= 24; k++) {
+              const t = k / 24;
+              const r = maxR * (0.08 + Math.pow(t, 1.45) * 1.05);
+              const ang = baseA + (evertMix >= 0 ? 1 : -1) * Math.pow(t, 0.9) * 2.2;
+              pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+            }
+            const wSeed = cache.armWidthSeeds[a % cache.armWidthSeeds.length];
+            drawFlaredPlume(
+              pts,
+              2 * lineScale,
+              (28 + smearBoost * 42) * wSeed * lineScale,
+              sampleSpiralHue(af, a),
+              sampleSpiralHue(af + 0.35, a + 1),
+              0.14 * smearBoost,
+              a * 1.7
+            );
+          }
+
+          const rings = 9;
+          for (let rIdx = 0; rIdx < rings; rIdx++) {
+            const zRaw = (rIdx / rings + warpPhase) % 1;
+            const depth = Math.pow(zRaw, 1.85);
+            const r = Math.max(12, maxR * (0.08 + depth * 0.96));
+            const hPink = isMono ? 212 : sampleSpiralHue(zRaw, 1);
+            const hCyan = isMono ? 212 : sampleSpiralHue(zRaw + 0.3, 0);
+            const alpha = Math.min(0.95, Math.sin(zRaw * Math.PI) * 0.95 + 0.12);
+
+            ctx.strokeStyle = `hsla(${hPink.toFixed(1)}, ${satBase}%, 68%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.2, (1.4 + depth * 5.2 + pulse * 1.4) * lineScale);
+            ctx.beginPath();
+            const segs = 64;
+            for (let k = 0; k <= segs; k++) {
+              const t = k / segs;
+              const ang = t * Math.PI * 2 + cache.spinAngle * (0.65 + rIdx * 0.08) + evertMix * 0.45 * zRaw;
+              const radMod = r * (1 + (t - 0.5) * 0.16 * evertMix + sampleWaveOsc(t) * 0.045 * (0.5 + pulse));
+              const px = Math.cos(ang) * radMod;
+              const py = Math.sin(ang) * radMod;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            const teeth = Math.max(28, Math.min(64, Math.round(44 * den)));
+            ctx.strokeStyle = `hsla(${hCyan.toFixed(1)}, ${satBase}%, 66%, ${(alpha * 0.85).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.0, (1.1 + depth * 2.5) * lineScale);
+            for (let t = 0; t < teeth; t++) {
+              const u = t / teeth;
+              const ang = u * Math.PI * 2 + cache.spinAngle * (0.65 + rIdx * 0.08);
+              const amp = sampleSpiralFreq(u + rIdx * 0.07);
+              const barLen = r * (0.06 + amp * 0.24 + pulse * 0.06) * (evertMix >= 0 ? -1 : 1);
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+              ctx.lineTo(Math.cos(ang) * (r + barLen), Math.sin(ang) * (r + barLen));
+              ctx.stroke();
+            }
+          }
+
+          for (let i = 0; i < cache.streaks.length; i++) {
+            const st = cache.streaks[i];
+            const z0 = ((st.zOffset + cache.warpDist * st.speed * 1.15) % 1 + 1) % 1;
+            const z1 = Math.min(1.06, z0 + st.len * (0.65 + speedMult * 0.42 + pulse * 0.25));
+            const r0 = maxR * Math.pow(z0, 1.9);
+            const r1 = maxR * Math.pow(z1, 1.9);
+            const ang = st.angle + cache.spinAngle * 0.14 + evertMix * 0.28 * z0;
+            const h = isMono ? 212 : pIdx > 0 ? sampleSpiralHue(z0, st.colorSlot) : [192, 318, 12, 224][st.colorSlot];
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(94, 62 + z0 * 28).toFixed(1)}%, ${(Math.sin(z0 * Math.PI) * 0.88).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.0, (0.9 + z0 * 4.2) * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+            ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+            ctx.stroke();
+          }
+          drawSplashSpray(smearBoost * 0.72);
+        } else if (arch === 'cyber-corridor') {
+          // 2. Deep 3D polygonal octagonal mirrored glass tunnel with glowing neon magenta/cyan struts & corner nodes
+          const sides = cache.sides;
+          const rings = 14;
+          for (let rIdx = 0; rIdx < rings; rIdx++) {
+            const zRaw = (rIdx / rings + warpPhase) % 1;
+            const depth = Math.pow(zRaw, 2.05);
+            const r = Math.max(10, maxR * (0.04 + depth * 1.12));
+            const rot = cache.spinAngle * 0.22 + evertMix * (1 - zRaw) * 0.95;
+
+            const alpha = Math.min(0.95, 0.2 + depth * 0.78);
+            ctx.strokeStyle = `hsla(${sampleSpiralHue(zRaw, rIdx % 2).toFixed(1)}, ${satBase}%, 68%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.0, (1.1 + depth * 4.2 + pulse * 1.1) * lineScale);
+            ctx.beginPath();
+            for (let sIdx = 0; sIdx <= sides; sIdx++) {
+              const ang = (sIdx / sides) * Math.PI * 2 + rot;
+              const px = Math.cos(ang) * r;
+              const py = Math.sin(ang) * r;
+              if (sIdx === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            for (let sIdx = 0; sIdx < sides; sIdx++) {
+              const ang = ((sIdx + 0.5) / sides) * Math.PI * 2 + rot;
+              const amp = sampleSpiralFreq(sIdx / sides + zRaw * 0.3);
+              if (amp > 0.32 || rIdx % 2 === 0) {
+                const nr = Math.max(1.5, (1.2 + depth * 5.2) * (0.65 + amp * 0.6));
+                ctx.fillStyle = `hsla(${sampleSpiralHue(zRaw + 0.2, sIdx % 2).toFixed(1)}, ${satBase}%, 82%, ${alpha.toFixed(3)})`;
+                ctx.fillRect(Math.cos(ang) * r * 0.92 - nr * 0.5, Math.sin(ang) * r * 0.92 - nr * 0.5, nr, nr);
+              }
+            }
+          }
+
+          // Converging perspective neon corner rails + soft dissolving light smears expanding toward corners
+          for (let sIdx = 0; sIdx < sides; sIdx++) {
+            const h = sampleSpiralHue(sIdx / sides, sIdx % 2);
+            const railAng0 = (sIdx / sides) * Math.PI * 2 + cache.spinAngle * 0.22 + evertMix * 0.95;
+            const railAng1 = (sIdx / sides) * Math.PI * 2 + cache.spinAngle * 0.22;
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= 16; k++) {
+              const t = k / 16;
+              const r = maxR * (0.04 + Math.pow(t, 1.45) * 1.12);
+              const ang = railAng0 + (railAng1 - railAng0) * t + evertMix * 0.14 * Math.sin(t * Math.PI);
+              pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+            }
+            const wSeed = cache.armWidthSeeds[sIdx % cache.armWidthSeeds.length];
+            drawFlaredPlume(pts, 1.5 * lineScale, (16 + smearBoost * 24) * wSeed * lineScale, h, hexWrapHue(h + 24), 0.16 * smearBoost, sIdx);
+
+            const g = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
+            g.addColorStop(0, `hsla(${h.toFixed(1)}, ${satBase}%, 68%, 0.22)`);
+            g.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 72%, ${(0.72 + pulse * 0.25).toFixed(3)})`);
+            ctx.strokeStyle = g;
+            ctx.lineWidth = Math.max(1.2, (sIdx % 2 === 0 ? 3.4 : 1.6) * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k < pts.length; k++) {
+              if (k === 0) ctx.moveTo(pts[k].x, pts[k].y);
+              else ctx.lineTo(pts[k].x, pts[k].y);
+            }
+            ctx.stroke();
+          }
+          drawCoreGlow(0, 0, minDim * (0.14 + smoothBass * 0.08 + pulse * 0.06), sampleSpiralHue(0.1, 0), 0.72);
+          drawSplashSpray(smearBoost * 0.48);
+        } else if (arch === 'arc-turbine') {
+          // 3. Concentric thick rotating glowing cyan/indigo/magenta segmented arc rings spiraling into a dark eye
+          const totalRings = 16;
+          for (let i = 0; i < cache.arcs.length; i++) {
+            const arc = cache.arcs[i];
+            const zRaw = (arc.ring / totalRings + warpPhase * (0.85 + (arc.ring % 3) * 0.1)) % 1;
+            const depth = Math.pow(zRaw, 1.85);
+            const r = Math.max(14, maxR * (0.09 + depth * 0.94));
+            const amp = sampleSpiralFreq(arc.ring / totalRings);
+            const a0 = arc.startAngle + cache.spinAngle * arc.speed * 0.72 + evertMix * 0.65 * zRaw;
+            const span = arc.span * (0.68 + amp * 0.58 + pulse * 0.16);
+            const h = isMono ? 212 : sampleSpiralHue(zRaw, arc.colorSlot);
+            const alpha = Math.min(0.95, Math.sin(zRaw * Math.PI) * 0.92 + 0.08);
+            const w = Math.max(1.2, arc.width * (0.35 + depth * 1.65) * (0.85 + smearBoost * 0.35) * lineScale);
+
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(95, 62 + depth * 28).toFixed(1)}%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = w;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, a0, a0 + span);
+            ctx.stroke();
+
+            if (i % 5 === 0) {
+              ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 30}%, 96%, ${alpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(Math.cos(a0 + span) * r, Math.sin(a0 + span) * r, w * 0.95, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          drawSplashSpray(smearBoost * 0.65);
+          ctx.globalCompositeOperation = 'source-over';
+          const eyeG = ctx.createRadialGradient(0, 0, minDim * 0.02, 0, 0, minDim * 0.16);
+          eyeG.addColorStop(0, 'rgba(1, 2, 8, 0.96)');
+          eyeG.addColorStop(0.7, 'rgba(1, 2, 8, 0.65)');
+          eyeG.addColorStop(1, 'rgba(1, 2, 8, 0)');
+          ctx.fillStyle = eyeG;
+          ctx.beginPath();
+          ctx.arc(0, 0, minDim * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (arch === 'event-horizon') {
+          // 4. Sleek black-hole eye ringed by tightly wound glowing swept fibers + flared dissolving smear arms & splash rings
+          const eyeR = minDim * (0.16 + smoothBass * 0.04 * dyn + Math.sin(elapsed * 0.4) * 0.02);
+          const plumeArms = 10;
+          for (let a = 0; a < plumeArms; a++) {
+            const af = a / plumeArms;
+            const startA = af * Math.PI * 2 + cache.spinAngle * 0.72;
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= 26; k++) {
+              const t = k / 26;
+              const r = eyeR * (0.98 + Math.pow(t, 1.42) * 3.8 * cache.scaleMult);
+              const ang = startA + t * (2.6 + evertMix * 2.2) * (evertMix >= 0 ? 1 : -1) * cache.spinDir;
+              pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+            }
+            const wSeed = cache.armWidthSeeds[a % cache.armWidthSeeds.length];
+            drawFlaredPlume(
+              pts,
+              3 * lineScale,
+              (28 + smearBoost * 46) * wSeed * lineScale,
+              sampleSpiralHue(af, a),
+              sampleSpiralHue(af + 0.25, a + 1),
+              0.24 * smearBoost,
+              a * 2.1
+            );
+          }
+
+          const fiberCount = Math.max(40, Math.min(72, Math.round(56 * den * cache.densityMult)));
+          for (let i = 0; i < fiberCount; i++) {
+            const f = i / fiberCount;
+            const startA = f * Math.PI * 2 + cache.spinAngle * (0.7 + (i % 4) * 0.18);
+            const h = isMono ? 212 : sampleSpiralHue(f, i % 3);
+            const amp = sampleSpiralFreq(f);
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(94, 58 + amp * 30).toFixed(1)}%, ${(0.24 + (i % 3) * 0.2 + pulse * 0.14).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.85, (1.1 + (i % 4 === 0 ? 2.4 : 0.6)) * lineScale);
+            ctx.beginPath();
+            const segs = 28;
+            for (let k = 0; k <= segs; k++) {
+              const t = k / segs;
+              const r = eyeR * (0.98 + Math.pow(t, 1.45) * 3.4 * cache.scaleMult) + sampleWaveOsc(t + f) * 14 * t;
+              const ang = startA + t * (2.6 + evertMix * 2.2) * (evertMix >= 0 ? 1 : -1) * cache.spinDir;
+              const px = Math.cos(ang) * r;
+              const py = Math.sin(ang) * r;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          }
+
+          const ringG = ctx.createRadialGradient(0, 0, eyeR * 0.85, 0, 0, eyeR * 1.45);
+          ringG.addColorStop(0, 'rgba(0,0,0,0)');
+          ringG.addColorStop(0.32, `hsla(${sampleSpiralHue(0.15, 0).toFixed(1)}, ${satBase}%, 82%, ${(0.85 + pulse * 0.15).toFixed(3)})`);
+          ringG.addColorStop(0.55, `hsla(${sampleSpiralHue(0.65, 1).toFixed(1)}, ${satBase}%, 64%, 0.48)`);
+          ringG.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = ringG;
+          ctx.beginPath();
+          ctx.arc(0, 0, eyeR * 1.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          for (let b = 0; b < 24; b++) {
+            const st = cache.streaks[b];
+            const z = ((st.zOffset + cache.warpDist * 0.65) % 1 + 1) % 1;
+            const r = eyeR * (1.25 + z * 3.1);
+            const ang = st.angle + cache.spinAngle * 0.25 + z * 1.4;
+            ctx.strokeStyle = `hsla(${sampleSpiralHue(z, st.colorSlot).toFixed(1)}, ${satBase}%, 72%, ${(Math.sin(z * Math.PI) * 0.55).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.8, 1.5 * lineScale);
+            ctx.beginPath();
+            ctx.arc(Math.cos(ang) * r, Math.sin(ang) * r, (4 + z * 14) * lineScale, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          drawSplashSpray(smearBoost * 0.82);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#010105';
+          ctx.beginPath();
+          ctx.arc(0, 0, eyeR * 0.96, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (arch === 'plasma-funnel') {
+          // 5. Ultra-luminous flared dissolving plasma vortex ribbons whipping smoothly into a tunnel core
+          const ribbons = Math.max(18, Math.min(34, Math.round(26 * den * cache.densityMult)));
+          for (let i = 0; i < ribbons; i++) {
+            const f = i / ribbons;
+            const baseA = f * Math.PI * 2 + cache.spinAngle * 0.95;
+            const h = isMono ? 212 : sampleSpiralHue(f, i % 2);
+            const hEnd = hexWrapHue(h + 38 * (i % 2 === 0 ? 1 : -1));
+            const isBright = i % 3 === 0;
+            const segs = 34;
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= segs; k++) {
+              const t = k / segs;
+              const z = (t + warpPhase * 0.5) % 1;
+              const r = maxR * (0.1 + Math.pow(t, 1.52) * 1.04);
+              const twist = (evertMix >= 0 ? 1 : -1) * Math.pow(1 - t, 1.15) * (2.8 + Math.abs(evertMix) * 2.2);
+              const ang = baseA + twist + Math.sin(z * Math.PI * 2 + i) * 0.08 + sampleWaveOsc(t) * 0.09 * pulse;
+              pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+            }
+
+            // Tapered dissolving wide smear plume expanding from tight center out into soft transparent nebula edges
+            const wSeed = cache.armWidthSeeds[i % cache.armWidthSeeds.length];
+            drawFlaredPlume(
+              pts,
+              (isBright ? 3.2 : 1.8) * lineScale,
+              (isBright ? 46 : 28) * wSeed * (0.7 + smearBoost * 0.95) * lineScale,
+              h,
+              hEnd,
+              (isBright ? 0.42 : 0.22) * (0.65 + smearBoost * 0.55),
+              i * 1.3
+            );
+
+            // Crisp white-hot inner plasma filament spine
+            if (isBright) {
+              ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 32}%, 96%, ${(0.72 + pulse * 0.25).toFixed(3)})`;
+              ctx.lineWidth = Math.max(0.8, 2.2 * lineScale);
+              ctx.beginPath();
+              for (let k = 0; k < pts.length; k++) {
+                if (k === 0) ctx.moveTo(pts[k].x, pts[k].y);
+                else ctx.lineTo(pts[k].x, pts[k].y);
+              }
+              ctx.stroke();
+            }
+          }
+          drawSplashSpray(smearBoost * 0.95);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#020208';
+          ctx.beginPath();
+          ctx.arc(0, 0, minDim * 0.09, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (arch === 'glass-helix') {
+          // 6. Sculpted flared translucent glass/liquid neon spirals expanding & dissolving outward
+          const arms = cache.armCount;
+          const segs = 40;
+          for (let a = 0; a < arms; a++) {
+            const af = a / arms;
+            const baseA = af * Math.PI * 2 + cache.spinAngle * 0.72;
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= segs; k++) {
+              const t = k / segs;
+              const r = maxR * (0.08 + Math.pow(t, 1.5) * 1.06);
+              const twist = (2.8 + evertMix * 2.4) * (1 - t);
+              const ang = baseA + twist + Math.sin(elapsed * 0.55 + t * 4 + a) * 0.14;
+              pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+            }
+
+            const wSeed = cache.armWidthSeeds[a % cache.armWidthSeeds.length];
+            drawFlaredPlume(
+              pts,
+              (5 + smoothBass * 4 * dyn) * lineScale,
+              (48 + smearBoost * 68 + smoothBass * 18) * wSeed * lineScale,
+              sampleSpiralHue(0.08, a),
+              sampleSpiralHue(0.85, a + 2),
+              0.46 * Math.min(1.25, 0.72 + smearBoost * 0.38),
+              a * 2.7
+            );
+
+            // Specular glassy inner highlight edge
+            const g = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
+            g.addColorStop(0, `hsla(${sampleSpiralHue(0.05, a).toFixed(1)}, ${isMono ? 4 : 36}%, 96%, 0.72)`);
+            g.addColorStop(0.65, `hsla(${sampleSpiralHue(0.55, a + 1).toFixed(1)}, ${isMono ? 4 : 42}%, 92%, 0.42)`);
+            g.addColorStop(1, `hsla(${sampleSpiralHue(0.9, a + 2).toFixed(1)}, ${satBase}%, 72%, 0)`);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = g;
+            ctx.lineWidth = Math.max(1.1, 2.8 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k < pts.length; k++) {
+              if (k === 0) ctx.moveTo(pts[k].x, pts[k].y);
+              else ctx.lineTo(pts[k].x, pts[k].y);
+            }
+            ctx.stroke();
+          }
+          drawSplashSpray(smearBoost * 0.88);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = 'rgba(2, 2, 10, 0.92)';
+          ctx.beginPath();
+          ctx.arc(0, 0, minDim * 0.08, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // 7. 'fractal-bloom' — explosive flared incandescent plasma arms expanding from center & dissolving with bright splash bursts
+          const blades = cache.armCount * 2;
+          const segs = 36;
+          drawCoreGlow(0, 0, minDim * (0.28 + smoothBass * 0.14 + pulse * 0.12), sampleSpiralHue(0.25, 2), 0.72);
+          for (let b = 0; b < blades; b++) {
+            const bf = b / blades;
+            const baseA = bf * Math.PI * 2 + cache.spinAngle * (b % 2 === 0 ? 0.92 : -0.58);
+            const h = isMono ? 212 : sampleSpiralHue(bf, b);
+            const hEnd = hexWrapHue(h + 44);
+            const amp = sampleSpiralFreq(bf);
+
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= segs; k++) {
+              const t = k / segs;
+              const r = maxR * (0.04 + Math.pow(t, 1.38) * (0.94 + amp * 0.35));
+              const curl = (evertMix * 2.2 + (b % 2 === 0 ? 2.4 : -1.8)) * Math.pow(t, 0.85);
+              const wave = Math.sin(t * 9 - elapsed * 4.5 + b) * (8 + t * 24) * (0.5 + pulse * 0.6);
+              const ang = baseA + curl;
+              pts.push({
+                x: Math.cos(ang) * r - Math.sin(ang) * wave,
+                y: Math.sin(ang) * r + Math.cos(ang) * wave,
+              });
+            }
+
+            // Wide tapered dissolving plasma fan
+            const wSeed = cache.armWidthSeeds[b % cache.armWidthSeeds.length];
+            drawFlaredPlume(
+              pts,
+              (2.6 + amp * 2.5) * lineScale,
+              (42 + smearBoost * 62 + amp * 32) * wSeed * lineScale,
+              h,
+              hEnd,
+              0.44 * Math.min(1.2, 0.68 + smearBoost * 0.42),
+              b * 1.9
+            );
+
+            // Razor hot core filament
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 38}%, 94%, 0.88)`;
+            ctx.lineWidth = Math.max(0.8, 1.6 * lineScale);
+            ctx.beginPath();
+            for (let k = 0; k < pts.length; k++) {
+              if (k === 0) ctx.moveTo(pts[k].x, pts[k].y);
+              else ctx.lineTo(pts[k].x, pts[k].y);
+            }
+            ctx.stroke();
+
+            const tFlare = ((warpPhase * 0.9 + bf * 1.7) % 1 + 1) % 1;
+            const rFlare = maxR * (0.08 + Math.pow(tFlare, 1.38) * 0.78);
+            const aFlare = baseA + (evertMix * 2.2 + (b % 2 === 0 ? 2.4 : -1.8)) * Math.pow(tFlare, 0.85);
+            drawCoreGlow(Math.cos(aFlare) * rFlare, Math.sin(aFlare) * rFlare, (18 + amp * 20 + pulse * 18) * lineScale, h, 0.72);
+          }
+          drawSplashSpray(smearBoost);
+        }
+
+        ctx.restore();
+      };
+
+      const archA = cache.playlist[idxA];
+      const archB = cache.playlist[idxB];
+      if (morphT <= 0.005) {
+        renderSpiralArch(archA, 1.0);
+      } else {
+        renderSpiralArch(archA, 1.0 - morphT * 0.9);
+        renderSpiralArch(archB, morphT);
+      }
+    } else if (mode === 41) {
+      // 42. Radiant Rings (7 Luminous Ring/Portal Archetypes: Tilted Orbit, Violet Nova, Cyber HUD, Circuit Tunnel, Data Vortex, Curved Portal & Mirror Rings)
+      const s = seed + colorOffset * 133.9;
+      if (!sim.radiantRingsCaches) {
+        sim.radiantRingsCaches = {};
+      }
+      let cache = sim.radiantRingsCaches[colorOffset];
+      if (!cache || cache.seedKey !== s) {
+        cache = buildRadiantRingsCache(s);
+        sim.radiantRingsCaches[colorOffset] = cache;
+      }
+
+      const safeDt = Math.min(0.05, Math.max(0.001, dtSec)) * (prefersReducedMotion ? 0.25 : 1);
+      const instantEnergy = smoothBass * 0.46 + smoothMid * 0.34 + smoothHigh * 0.2;
+      const energyJump = Math.max(0, instantEnergy - cache.prevEnergy) * 5.6;
+      cache.prevEnergy = instantEnergy;
+      const beatBurst = Math.min(1.0, Math.max(0, beatImpulse) * 0.7 + energyJump);
+      cache.ringPulse = Math.max(cache.ringPulse * Math.exp(-safeDt * 5.8), Math.min(1.4, beatBurst + smoothHigh * 0.26));
+
+      const audioTempo = 1 + smoothBass * 0.48 * dyn + smoothMid * 0.32 * dyn + cache.ringPulse * 0.28 * dyn;
+      cache.simTime += safeDt * stepScale * audioTempo;
+      const elapsed = cache.simTime + s * 0.031;
+      const pulse = cache.ringPulse;
+      const vibrancy = Math.max(0.55, glow);
+      const lineScale = Math.max(0.72, Math.min(1.65, minDim / 780));
+      const isOverlay = colorOffset > 0 || hasCustomBackdrop;
+
+      // 5-iteration random warp speed modulation
+      const sPhase = elapsed / cache.speedPeriodSec;
+      const sIdx0 = ((Math.floor(sPhase) % 5) + 5) % 5;
+      const sIdx1 = (sIdx0 + 1) % 5;
+      const sFrac = sPhase - Math.floor(sPhase);
+      const sEase = sFrac * sFrac * (3 - 2 * sFrac);
+      const speedMult = cache.speedIterations[sIdx0] * (1 - sEase) + cache.speedIterations[sIdx1] * sEase;
+
+      const travelWave = Math.sin((elapsed / cache.flipPeriodSec) * Math.PI * 2);
+      const travelSign = travelWave >= -0.2 ? cache.travelDir : -cache.travelDir;
+      const spinWave = Math.cos((elapsed / (cache.flipPeriodSec * 1.15)) * Math.PI * 2);
+      const evert = Math.sin((elapsed / cache.evertPeriodSec) * Math.PI * 2);
+
+      cache.warpDist += safeDt * speedMult * travelSign * (0.42 + Math.abs(travelWave) * 0.58) * (0.7 + smoothBass * 0.62 + pulse * 0.45);
+      cache.spinAngle += safeDt * speedMult * cache.spinDir * (0.35 + spinWave * 0.92) * (0.65 + smoothMid * 0.52 + pulse * 0.32);
+
+      // Fast-attack waveform & spectrum tracking
+      const waveLen = timeData.length || 128;
+      const wAtk = Math.min(1, safeDt * 24);
+      const wDec = Math.min(1, safeDt * 12);
+      for (let i = 0; i < 128; i++) {
+        const ti = Math.min(waveLen - 1, Math.floor((i / 128) * waveLen));
+        const raw = ((timeData[ti] ?? 128) - 128) / 128;
+        const curr = cache.smoothedWave[i];
+        cache.smoothedWave[i] = Math.abs(raw) > Math.abs(curr) ? curr + (raw - curr) * wAtk : curr + (raw - curr) * wDec;
+      }
+      const fAtk = Math.min(1, safeDt * 18);
+      const fDec = Math.min(1, safeDt * 7.5);
+      for (let i = 0; i < 96; i++) {
+        const fi = Math.min(freqData.length - 1, Math.floor((i / 96) * Math.min(96, freqData.length)));
+        const raw = (freqData[fi] ?? 0) / 255;
+        const curr = cache.smoothedFreq[i];
+        cache.smoothedFreq[i] = raw > curr ? curr + (raw - curr) * fAtk : curr + (raw - curr) * fDec;
+      }
+
+      const sampleRingFreq = (u01: number): number => {
+        const u = ((u01 % 1) + 1) % 1;
+        const sym = Math.abs(u * 2 - 1);
+        const f = sym * 88;
+        const i0 = Math.max(0, Math.min(94, Math.floor(f)));
+        const frac = f - i0;
+        return cache.smoothedFreq[i0] * (1 - frac) + cache.smoothedFreq[i0 + 1] * frac;
+      };
+
+      const sampleWaveOsc = (u01: number): number => {
+        const u = ((u01 % 1) + 1) % 1;
+        const f = u * 126;
+        const i0 = Math.max(0, Math.min(126, Math.floor(f)));
+        const frac = f - i0;
+        return cache.smoothedWave[i0] * (1 - frac) + cache.smoothedWave[i0 + 1] * frac;
+      };
+
+      const [pHue0, pSat0] = hexToHsl(palette[0]);
+      const [pHue1, pSat1] = hexToHsl(palette[1]);
+      const [pHue2] = hexToHsl(palette[2]);
+      const [pHue3] = hexToHsl(palette[3]);
+      const isMono = pSat0 < 8 && pSat1 < 8;
+      const hueDrift = hueShift + hueOffset + elapsed * cache.hueDriftRate + cache.hueBaseOffset * 0.24;
+
+      const sampleRingHue = (u01: number, slot = 0): number => {
+        if (isMono) return 212;
+        if (pIdx > 0) {
+          const pHues = [pHue0, pHue1, pHue2, pHue3];
+          const pos = (Math.max(0, Math.min(0.999, ((u01 % 1) + 1) % 1)) * 3 + slot * 0.45) % 3;
+          const idx = Math.floor(pos);
+          const f = pos - idx;
+          const h0 = pHues[idx];
+          const h1 = pHues[(idx + 1) % 4];
+          const diff = (((h1 - h0) % 360) + 540) % 360 - 180;
+          return hexWrapHue(h0 + diff * f + hueDrift * 0.5);
+        }
+        if (cache.paletteMood === 0) {
+          // Electric Cyan / Deep Blue / Hot Pink
+          return hexWrapHue(slot % 2 === 0 ? 202 + u01 * 28 + hueDrift * 0.34 : 316 + u01 * 24 + hueDrift * 0.34);
+        }
+        if (cache.paletteMood === 1) {
+          // Violet Nova (magenta, violet, lavender, ice white)
+          return hexWrapHue(274 + u01 * 64 + slot * 16 + hueDrift * 0.32);
+        }
+        if (cache.paletteMood === 2) {
+          // Cyber HUD Amber Gold vs Electric Cyan Split
+          return hexWrapHue(slot % 2 === 0 ? 34 + (u01 - 0.5) * 32 + hueDrift * 0.28 : 194 + (u01 - 0.5) * 30 + hueDrift * 0.28);
+        }
+        // Full Spectrum Portal
+        return hexWrapHue(u01 * 340 + slot * 34 + hueDrift * 0.58);
+      };
+
+      const satBase = isMono ? 6 : Math.min(100, Math.max(72, 90 + vibrancy * 8));
+      const pLen = cache.playlist.length;
+      const rawPhase = elapsed / cache.morphPeriodSec;
+      const idxA = pLen === 1 ? 0 : ((Math.floor(rawPhase) % pLen) + pLen) % pLen;
+      const idxB = pLen === 1 ? 0 : (idxA + 1) % pLen;
+      const localFrac = rawPhase - Math.floor(rawPhase);
+      const transStart = 1 - cache.morphTransFrac;
+      let morphT = 0;
+      if (pLen > 1 && localFrac > transStart) {
+        const u = Math.min(1, Math.max(0, (localFrac - transStart) / cache.morphTransFrac));
+        morphT = u * u * (3 - 2 * u);
+      }
+
+      const vx = width * (0.5 + Math.sin(elapsed * 0.22) * 0.06 * cache.scaleMult);
+      const vy = height * (0.5 + Math.cos(elapsed * 0.18) * 0.05 * cache.scaleMult);
+      const maxR = Math.hypot(width, height) * 0.6 * cache.scaleMult;
+      const warpPhase = ((cache.warpDist % 1) + 1) % 1;
+
+      const drawGlowSphere = (x: number, y: number, r: number, h: number, a: number) => {
+        const safeR = Math.max(2, r);
+        const safeA = Math.max(0, Math.min(1, a));
+        if (safeA <= 0.01) return;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, safeR);
+        g.addColorStop(0, `hsla(${h.toFixed(1)}, ${isMono ? 4 : 30}%, 98%, ${safeA.toFixed(3)})`);
+        g.addColorStop(0.32, `hsla(${h.toFixed(1)}, ${satBase}%, 68%, ${(safeA * 0.62).toFixed(3)})`);
+        g.addColorStop(1, `hsla(${h.toFixed(1)}, ${satBase}%, 48%, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, safeR, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      const renderRingArch = (arch: RadiantRingsArchetype, archAlpha: number) => {
+        if (archAlpha <= 0.015) return;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, archAlpha * layerAlpha));
+
+        if (!isOverlay) {
+          const bgH = isMono ? 215 : arch === 'violet-nova' ? 278 : sampleRingHue(0.35, 0);
+          const bgG = ctx.createRadialGradient(vx, vy, minDim * 0.04, vx, vy, Math.max(width, height) * 0.8);
+          bgG.addColorStop(0, `hsla(${bgH.toFixed(1)}, ${isMono ? 8 : 66}%, ${arch === 'violet-nova' ? 16 : 12}%, 1)`);
+          bgG.addColorStop(0.6, `hsla(${hexWrapHue(bgH + 22).toFixed(1)}, ${isMono ? 6 : 58}%, 5%, 1)`);
+          bgG.addColorStop(1, '#010106');
+          ctx.fillStyle = bgG;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.translate(vx, vy);
+        ctx.globalCompositeOperation = 'lighter';
+
+        if (arch === 'tilted-orbit') {
+          // 1. Tilted 3D elliptical concentric neon blue & hot magenta arcs with bright comet tips
+          ctx.rotate(cache.tiltAngle + Math.sin(elapsed * 0.16) * 0.18);
+          ctx.scale(1, cache.ovalAspect + Math.sin(elapsed * 0.25) * 0.08 * evert);
+          for (let i = 0; i < cache.arcs.length; i++) {
+            const arc = cache.arcs[i];
+            const z = ((arc.ring / 14 + warpPhase * 0.72) % 1 + 1) % 1;
+            const r = Math.max(18, maxR * (0.11 + Math.pow(z, 1.55) * 0.92));
+            const amp = sampleRingFreq(arc.ring / 14);
+            const a0 = arc.startAngle + cache.spinAngle * arc.speed * 0.95;
+            const span = arc.span * (0.65 + amp * 0.55);
+            const h = isMono ? 212 : pIdx > 0 ? sampleRingHue(z, arc.colorSlot) : arc.colorSlot % 2 === 0 ? 204 + hueDrift * 0.25 : 312 + hueDrift * 0.25;
+            const w = Math.max(1.2, arc.width * (0.45 + z * 2.2) * lineScale);
+            const alpha = Math.min(0.96, Math.sin(z * Math.PI) * 0.92 + 0.1);
+
+            // Soft depth-of-field outer aura
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 64%, ${(alpha * 0.28).toFixed(3)})`;
+            ctx.lineWidth = w * 3.1;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, a0, a0 + span);
+            ctx.stroke();
+
+            // Crisp neon inner arc
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 68}%, ${Math.min(96, 68 + z * 26).toFixed(1)}%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = w;
+            ctx.stroke();
+
+            if (arc.hasBead) {
+              const tipX = Math.cos(a0 + span) * r;
+              const tipY = Math.sin(a0 + span) * r;
+              drawGlowSphere(tipX, tipY, (w * 2.6 + pulse * 6) * lineScale, h, alpha);
+            }
+          }
+        } else if (arch === 'violet-nova') {
+          // 2. Symmetrical neon violet/magenta arc rings radiating from a blazing pure-white central star sphere
+          drawGlowSphere(0, 0, minDim * (0.28 + smoothBass * 0.12 + pulse * 0.1), isMono ? 212 : 284 + hueDrift * 0.25, 0.92);
+          for (let i = 0; i < cache.arcs.length; i++) {
+            const arc = cache.arcs[i];
+            const z = ((arc.ring / 14 + warpPhase * 0.85) % 1 + 1) % 1;
+            const r = Math.max(24, maxR * (0.14 + Math.pow(z, 1.5) * 0.92));
+            const a0 = arc.startAngle + cache.spinAngle * arc.speed * 0.65;
+            const span = arc.span * (0.72 + sampleRingFreq(arc.ring / 14) * 0.45);
+            const h = isMono ? 212 : pIdx > 0 ? sampleRingHue(z, arc.colorSlot) : hexWrapHue(274 + (arc.colorSlot % 3) * 26 + hueDrift * 0.28);
+            const w = Math.max(1.0, arc.width * (0.4 + z * 1.65) * lineScale);
+            const alpha = Math.min(0.95, Math.sin(z * Math.PI) * 0.94 + 0.08);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${arc.ring % 4 === 0 ? (isMono ? 4 : 38) : satBase}%, ${arc.ring % 4 === 0 ? 94 : 68}%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = w;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, a0, a0 + span);
+            ctx.stroke();
+
+            if (arc.hasBead) {
+              ctx.fillStyle = `hsla(${h.toFixed(1)}, ${isMono ? 4 : 24}%, 98%, ${alpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(Math.cos(a0) * r, Math.sin(a0) * r, Math.max(1.5, w * 0.85), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          // Bright crisp white core disc
+          drawGlowSphere(0, 0, minDim * (0.09 + pulse * 0.04), isMono ? 212 : 282, 0.98);
+        } else if (arch === 'cyber-hud') {
+          // 3. Detailed split-hue high-tech circular HUD ring (warm amber/pink left vs electric cyan/blue right)
+          const leftH = isMono ? 212 : pIdx > 0 ? pHue0 : hexWrapHue(36 + hueDrift * 0.25);
+          const rightH = isMono ? 212 : pIdx > 0 ? pHue1 : hexWrapHue(194 + hueDrift * 0.25);
+          const hudRings = 11;
+          for (let rIdx = 0; rIdx < hudRings; rIdx++) {
+            const rf = rIdx / (hudRings - 1);
+            const r = minDim * (0.14 + rf * 0.56) * cache.scaleMult * (1 + Math.sin(elapsed * 0.6 + rIdx) * 0.02 + smoothBass * 0.04 * dyn);
+            const rot = cache.spinAngle * (rIdx % 2 === 0 ? 0.24 : -0.32);
+            const amp = sampleRingFreq(rf);
+
+            // Split left/right neon arc brackets
+            for (let side = 0; side < 2; side++) {
+              const h = side === 0 ? leftH : rightH;
+              const startA = rot + side * Math.PI + 0.14;
+              const endA = startA + Math.PI - 0.28;
+              ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(94, 62 + amp * 26).toFixed(1)}%, ${(0.34 + rf * 0.52).toFixed(3)})`;
+              ctx.lineWidth = Math.max(1.0, (rIdx % 3 === 0 ? 4.8 : 1.6) * lineScale * (0.85 + amp * 0.45));
+              ctx.beginPath();
+              ctx.arc(0, 0, r, startA, endA);
+              ctx.stroke();
+            }
+
+            // Concentric dial ticks synced to audio
+            if (rIdx % 2 === 0) {
+              const ticks = 36 + rIdx * 4;
+              for (let t = 0; t < ticks; t++) {
+                const ang = (t / ticks) * Math.PI * 2 + rot;
+                const isLeft = Math.cos(ang) < 0;
+                const tAmp = sampleRingFreq(t / ticks);
+                const tLen = (4 + tAmp * 16 + pulse * 6) * lineScale;
+                ctx.strokeStyle = `hsla(${(isLeft ? leftH : rightH).toFixed(1)}, ${satBase}%, 78%, ${(0.28 + tAmp * 0.62).toFixed(3)})`;
+                ctx.lineWidth = Math.max(0.8, 1.3 * lineScale);
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(ang) * (r + 3), Math.sin(ang) * (r + 3));
+                ctx.lineTo(Math.cos(ang) * (r + 3 + tLen), Math.sin(ang) * (r + 3 + tLen));
+                ctx.stroke();
+              }
+            }
+          }
+
+          // Vertical & horizontal crosshair reticles + outward circuit rays
+          ctx.strokeStyle = `hsla(${hexWrapHue((leftH + rightH) * 0.5).toFixed(1)}, ${isMono ? 4 : 42}%, 88%, ${(0.38 + pulse * 0.25).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.8, 1.4 * lineScale);
+          ctx.beginPath();
+          ctx.moveTo(-maxR * 0.85, 0);
+          ctx.lineTo(maxR * 0.85, 0);
+          ctx.moveTo(0, -maxR * 0.85);
+          ctx.lineTo(0, maxR * 0.85);
+          ctx.stroke();
+          drawGlowSphere(-minDim * 0.34, 0, minDim * (0.14 + pulse * 0.08), leftH, 0.42);
+          drawGlowSphere(minDim * 0.34, 0, minDim * (0.14 + pulse * 0.08), rightH, 0.42);
+        } else if (arch === 'circuit-tunnel') {
+          // 4. Deep 3D stepped/jogged radial circuit-board concentric rings in electric blue & violet-magenta
+          const rings = 14;
+          for (let rIdx = 0; rIdx < rings; rIdx++) {
+            const zRaw = (rIdx / rings + warpPhase) % 1;
+            const depth = Math.pow(zRaw, 1.9);
+            const rBase = Math.max(14, maxR * (0.09 + depth * 0.96));
+            const rot = cache.spinAngle * 0.25 + evert * (1 - zRaw) * 0.35;
+            const segs = 28;
+            const h = isMono ? 212 : sampleRingHue(zRaw, rIdx % 2);
+            const alpha = Math.min(0.95, 0.2 + depth * 0.78);
+
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(94, 62 + depth * 28).toFixed(1)}%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.0, (1.1 + depth * 3.4 + pulse * 0.8) * lineScale);
+            ctx.beginPath();
+            for (let sIdx = 0; sIdx <= segs; sIdx++) {
+              const stepIdx = sIdx % segs;
+              const seedVal = cache.circuitSeeds[(stepIdx + rIdx * 7) % cache.circuitSeeds.length];
+              const stepOffset = (seedVal > 0.62 ? 1 : seedVal < 0.28 ? -1 : 0) * rBase * (0.09 + sampleRingFreq(stepIdx / segs) * 0.09);
+              const r = rBase + stepOffset;
+              const a0 = (sIdx / segs) * Math.PI * 2 + rot;
+              const a1 = ((sIdx + 1) / segs) * Math.PI * 2 + rot;
+              if (sIdx === 0) ctx.moveTo(Math.cos(a0) * r, Math.sin(a0) * r);
+              else ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+              ctx.arc(0, 0, r, a0, a1);
+            }
+            ctx.stroke();
+          }
+
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#02020a';
+          ctx.beginPath();
+          ctx.arc(0, 0, minDim * 0.09, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = `hsla(${sampleRingHue(0.1, 0).toFixed(1)}, ${satBase}%, 78%, 0.92)`;
+          ctx.lineWidth = Math.max(1.4, 2.6 * lineScale);
+          ctx.beginPath();
+          ctx.arc(0, 0, minDim * 0.09, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (arch === 'data-vortex') {
+          // 5. Hyper-dense rotating concentric rings of cyan, violet & amber telemetry dashes + radial pixel rays
+          for (let i = 0; i < cache.dashes.length; i++) {
+            const d = cache.dashes[i];
+            const z0 = ((d.zOffset + cache.warpDist * d.speed * 0.95) % 1 + 1) % 1;
+            const z1 = Math.min(1.06, z0 + d.len * (0.65 + speedMult * 0.35 + pulse * 0.25));
+            const r0 = maxR * (0.12 + Math.pow(z0, 1.65) * 0.92);
+            const r1 = maxR * (0.12 + Math.pow(z1, 1.65) * 0.92);
+            const ang = d.angle + cache.spinAngle * 0.22;
+            const h = isMono ? 212 : pIdx > 0 ? sampleRingHue(z0, d.colorSlot) : [192, 276, 30, 326][d.colorSlot];
+            const alpha = Math.min(0.95, Math.sin(z0 * Math.PI) * 0.92);
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(96, 64 + z0 * 28).toFixed(1)}%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.0, d.width * (0.55 + z0 * 1.4) * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+            ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+            ctx.stroke();
+          }
+
+          for (let i = 0; i < cache.arcs.length; i++) {
+            const arc = cache.arcs[i];
+            const z = ((arc.ring / 14 + warpPhase * 0.65) % 1 + 1) % 1;
+            const r = maxR * (0.12 + Math.pow(z, 1.6) * 0.9);
+            const a0 = arc.startAngle + cache.spinAngle * arc.speed * 0.85;
+            const h = isMono ? 212 : pIdx > 0 ? sampleRingHue(z, arc.colorSlot) : [192, 276, 30, 326][arc.colorSlot];
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 76%, ${(Math.sin(z * Math.PI) * 0.92).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.2, (1.4 + z * 4.5) * lineScale);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, a0, a0 + arc.span * 0.72);
+            ctx.stroke();
+          }
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#010105';
+          ctx.beginPath();
+          ctx.arc(0, 0, minDim * 0.11, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (arch === 'curved-portal') {
+          // 6. Dynamic curved/bent 3D perspective ring tunnel with pink/blue/cyan neon hoops & star-dot speed bursts
+          const rings = 15;
+          for (let rIdx = 0; rIdx < rings; rIdx++) {
+            const zRaw = (rIdx / rings + warpPhase) % 1;
+            const depth = Math.pow(zRaw, 1.85);
+            const r = Math.max(16, maxR * (0.09 + depth * 0.98));
+            const bendX = Math.sin(elapsed * 0.42) * minDim * 0.24 * (1 - zRaw) * evert;
+            const bendY = Math.cos(elapsed * 0.34) * minDim * 0.18 * (1 - zRaw);
+            const h = isMono ? 212 : sampleRingHue(zRaw, rIdx % 2);
+            const alpha = Math.min(0.96, Math.sin(zRaw * Math.PI) * 0.92 + 0.14);
+
+            ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, ${Math.min(96, 68 + depth * 26).toFixed(1)}%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.4, (1.8 + depth * 7.8 + pulse * 2.2) * lineScale);
+            ctx.beginPath();
+            ctx.arc(bendX, bendY, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Glowing bead dots orbiting around each curving hoop
+            const dots = 16;
+            for (let d = 0; d < dots; d++) {
+              const ang = (d / dots) * Math.PI * 2 + cache.spinAngle * 0.55 + rIdx * 0.4;
+              const px = bendX + Math.cos(ang) * r;
+              const py = bendY + Math.sin(ang) * r;
+              const amp = sampleRingFreq(d / dots);
+              if (amp > 0.28 || d % 3 === 0) {
+                ctx.fillStyle = `hsla(${hexWrapHue(h + 28).toFixed(1)}, ${isMono ? 4 : 36}%, 96%, ${alpha.toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(px, py, Math.max(1.5, (1.6 + depth * 4.2) * (0.7 + amp * 0.5)), 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+
+          // Streaked speed bursts shooting through the curving wormhole
+          for (let i = 0; i < 64; i++) {
+            const d = cache.dashes[i];
+            const z0 = ((d.zOffset + cache.warpDist * d.speed * 1.1) % 1 + 1) % 1;
+            const z1 = Math.min(1.06, z0 + d.len * (0.75 + speedMult * 0.35));
+            const r0 = maxR * Math.pow(z0, 1.85);
+            const r1 = maxR * Math.pow(z1, 1.85);
+            const bx = Math.sin(elapsed * 0.42) * minDim * 0.24 * (1 - z0) * evert;
+            const by = Math.cos(elapsed * 0.34) * minDim * 0.18 * (1 - z0);
+            ctx.strokeStyle = `hsla(${sampleRingHue(z0, d.colorSlot).toFixed(1)}, ${satBase}%, 76%, ${(Math.sin(z0 * Math.PI) * 0.85).toFixed(3)})`;
+            ctx.lineWidth = Math.max(1.0, (1.0 + z0 * 3.2) * lineScale);
+            ctx.beginPath();
+            ctx.moveTo(bx + Math.cos(d.angle) * r0, by + Math.sin(d.angle) * r0);
+            ctx.lineTo(Math.cos(d.angle) * r1, Math.sin(d.angle) * r1);
+            ctx.stroke();
+          }
+        } else {
+          // 7. 'mirror-rings' — crisp cyan/pink concentric portal rings inside a glossy mirror-tube lined with LED dot strips & neon rails
+          const rings = 9;
+          for (let rIdx = 0; rIdx < rings; rIdx++) {
+            const zRaw = (rIdx / rings + warpPhase) % 1;
+            const depth = Math.pow(zRaw, 1.9);
+            const r = Math.max(14, maxR * (0.09 + depth * 0.96));
+            const hL = isMono ? 212 : sampleRingHue(0.25, 0);
+            const hR = isMono ? 212 : sampleRingHue(0.75, 1);
+            const g = ctx.createLinearGradient(-r, 0, r, 0);
+            g.addColorStop(0, `hsla(${hL.toFixed(1)}, ${satBase}%, 72%, ${(Math.sin(zRaw * Math.PI) * 0.95).toFixed(3)})`);
+            g.addColorStop(1, `hsla(${hR.toFixed(1)}, ${satBase}%, 72%, ${(Math.sin(zRaw * Math.PI) * 0.95).toFixed(3)})`);
+            ctx.strokeStyle = g;
+            ctx.lineWidth = Math.max(1.2, (1.4 + depth * 4.8 + pulse * 1.4) * lineScale);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Parallel converging neon rail beams & glowing LED dot strips lining the mirror cylinder
+          const strips = 24;
+          for (let sIdx = 0; sIdx < strips; sIdx++) {
+            const ang = (sIdx / strips) * Math.PI * 2 + cache.spinAngle * 0.14;
+            const isRail = sIdx % 4 === 0;
+            const h = isMono ? 212 : Math.cos(ang) < 0 ? sampleRingHue(0.2, 0) : sampleRingHue(0.8, 1);
+            if (isRail) {
+              ctx.strokeStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 76%, ${(0.72 + pulse * 0.25).toFixed(3)})`;
+              ctx.lineWidth = Math.max(1.2, 3.2 * lineScale);
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(ang) * maxR * 0.11, Math.sin(ang) * maxR * 0.11);
+              ctx.lineTo(Math.cos(ang) * maxR * 1.15, Math.sin(ang) * maxR * 1.15);
+              ctx.stroke();
+            } else {
+              for (let d = 0; d < 8; d++) {
+                const z = (d / 8 + warpPhase) % 1;
+                const r = maxR * (0.12 + Math.pow(z, 1.9) * 0.98);
+                const dr = Math.max(1.4, (1.2 + z * 5.2) * (0.7 + sampleWaveOsc(z) * 0.35) * lineScale);
+                ctx.fillStyle = `hsla(${h.toFixed(1)}, ${satBase}%, 82%, ${(Math.sin(z * Math.PI) * 0.88).toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(Math.cos(ang) * r, Math.sin(ang) * r, dr, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#010105';
+          ctx.beginPath();
+          ctx.arc(0, 0, minDim * 0.085, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      };
+
+      const archA = cache.playlist[idxA];
+      const archB = cache.playlist[idxB];
+      if (morphT <= 0.005) {
+        renderRingArch(archA, 1.0);
+      } else {
+        renderRingArch(archA, 1.0 - morphT * 0.9);
+        renderRingArch(archB, morphT);
       }
     }
 
